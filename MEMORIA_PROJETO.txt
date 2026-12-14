@@ -1,0 +1,328 @@
+================================================================================
+MEMÓRIA DESCRITIVA DO PROJETO - KRYP TERMINAL (CRYPTO TRADE & HOLD DESK)
+DOCUMENTO DE CONTEXTO E TRANSFERÊNCIA PARA INTELIGÊNCIA ARTIFICIAL (IA)
+Data de Geração: 28 de Setembro de 2026
+================================================================================
+
+1. VISÃO GERAL DO SISTEMA
+--------------------------------------------------------------------------------
+O "Kryp Terminal" (também referido como "Kryp Journal") é uma aplicação web 
+profissional voltada para traders e investidores de criptoativos. O sistema 
+combina:
+- Mesa de Operações (Trade Desk) para Day Trade e Swing Trade (Long & Short);
+- Portfólio de Aportes de Longo Prazo (Hold Desk / Carteira Spot);
+- Simulador de Mercado e Cotações em Tempo Real (Market Simulator);
+- Gestão Cadastral de Instituições (CEX, DEX, Wallets e Bancos) com credenciais de API;
+- Assistente de Conexão e Importação de Dados de Corretoras (Exchange Sync Wizard);
+- Motor de Validação Automática de Trades com Alertas Visuais no Topo da Tela 
+  sempre que uma cotação atingir o Stop Loss ou qualquer Alvo de Saída (Alvo 1 a 6).
+
+--------------------------------------------------------------------------------
+2. STACK TECNOLÓGICA E ARQUITETURA
+--------------------------------------------------------------------------------
+- Framework Frontend: React 18+ com TypeScript e Vite.
+- Estilização: Tailwind CSS (moderno, com variáveis CSS nativas para Tema Claro/Escuro).
+- Ícones: Lucide React (Building2, ShieldAlert, Target, Zap, TrendingUp, Layers, etc.).
+- Gráficos e Visualizações: Recharts (AreaChart, PieChart, ResponsiveContainer).
+- Persistência: 
+  * LocalStorage do navegador para estado offline e instantâneo:
+    - '@kryp-terminal:trades' (lista de operações salvas)
+    - '@kryp-terminal:holds' (lista de posições de hold salvas)
+    - '@kryp-terminal:institutions' (instituições e credenciais de API salvas)
+    - '@kryp-terminal:prices' (preços atuais rastreados)
+  * Supabase Client preparado em `src/lib/supabase.ts` para persistência em nuvem.
+- Proxies de Desenvolvimento no Vite (`vite.config.ts`):
+  * Proxies configurados para contornar restrições de CORS de navegadores para APIs 
+    oficiais de corretoras:
+    - `/bitget-api` -> `https://api.bitget.com`
+    - `/binance-api` -> `https://api.binance.com`
+    - `/bybit-api` -> `https://api.bybit.com`
+    - `/okx-api` -> `https://www.okx.com`
+    - `/mexc-api` -> `https://api.mexc.com`
+    - `/gate-api` -> `https://api.gateio.ws`
+    - `/kucoin-api` -> `https://api.kucoin.com`
+
+--------------------------------------------------------------------------------
+3. ÁRVORE DE ARQUIVOS PRINCIPAIS
+--------------------------------------------------------------------------------
+/
+├── index.html                      (Entrypoint HTML com suporte a dark/light mode)
+├── vite.config.ts                  (Configuração do Vite com proxies de CEXs)
+├── package.json                    (Dependências do app)
+├── src/
+│   ├── App.tsx                     (Componente Raiz: orquestração de abas, estado global, motor de validação)
+│   ├── types.ts                    (Definições TypeScript de Trade, Hold, Instituicao, etc.)
+│   ├── data/
+│   │   └── mockData.ts             (Base de dados limpa: initialTrades e initialHolds vazios)
+│   ├── lib/
+│   │   ├── exchangeApi.ts          (Lógica de HMAC-SHA256, conexões REST e consultas de saldo/trades)
+│   │   ├── brokerApi.ts            (Tipagens complementares de contas)
+│   │   └── supabase.ts             (Cliente Supabase)
+│   ├── components/
+│   │   ├── PriceAlertsBanner.tsx   (NOVO: Banner no topo da tela com alertas em tempo real de Stop Loss e Alvos)
+│   │   ├── InstitutionsManager.tsx (Gerenciador e formulário de instituições com campos de API)
+│   │   ├── ExchangeSyncModal.tsx   (Modal de teste de conexão, seleção por conta Spot/Futuros/Bots e importação)
+│   │   ├── TradeDeskView.tsx       (Tabela da Mesa de Operações com filtros, edição, alvos e PnL)
+│   │   ├── HoldDeskView.tsx        (Tabela de Portfólio Spot / Hold com preço médio e valorização)
+│   │   ├── DashboardView.tsx       (Visão geral, gráficos de curva de capital, drawdown e win rate reais)
+│   │   ├── MarketSimulator.tsx     (Simulador interativo de cotações com slider e atualização em lote)
+│   │   ├── NewTradeForm.tsx        (Formulário detalhado de registro de trade com 6 alvos e stop loss)
+│   │   ├── NewHoldForm.tsx         (Formulário de lançamento de aportes para carteira de Hold)
+│   │   ├── CSVImporter.tsx         (Importação de dados via planilha CSV com template para download)
+│   │   └── DBBlueprint.tsx         (Visualizador de esquema relacional PostgreSQL/Supabase)
+
+--------------------------------------------------------------------------------
+4. MODELOS DE DADOS PRINCIPAIS (`src/types.ts`)
+--------------------------------------------------------------------------------
+- `Trade`:
+  * id: string
+  * data_hora: string (ISO)
+  * exchange: string (ex: 'Binance', 'Bitget', 'Bybit')
+  * moeda: string (Ticker, ex: 'BTC', 'ETH', 'SOL')
+  * preco_compra: number
+  * quantidade: number
+  * taxa_corretora_usd: number
+  * stop_loss: number | null
+  * alvo_1 ... alvo_6: number | null (Até 6 alvos parciais/finais de saída)
+  * status: 'Aberto' | 'Fechado_Gain' | 'Fechado_Loss'
+  * pnl_realizado: number
+  * tipo_operacao: 'Long' | 'Short'
+  * estrategia?: string
+  * notas?: string
+
+- `Hold`:
+  * id: string
+  * data_hora: string
+  * exchange: string
+  * moeda: string
+  * tipo: 'Compra' | 'Venda'
+  * preco_compra: number
+  * quantidade: number
+  * valor_investido: number
+  * alvo_1, alvo_2, alvo_3?: number | null
+
+- `Instituicao`:
+  * id: string
+  * nome: string
+  * tipo: 'CEX' | 'DEX' | 'Wallet' | 'Bank'
+  * cor_hex: string
+  * native_coin?: string
+  * api_key?: string (Chave pública da corretora)
+  * api_secret?: string (Chave secreta para assinatura HMAC)
+  * passphrase?: string (Senha de API exigida por Bitget, OKX e KuCoin)
+  * ambiente?: 'Mainnet' | 'Testnet'
+  * status_conexao?: 'Conectado' | 'Erro' | 'Não configurado'
+  * ultimo_sync?: string
+
+- `ExchangeAccountCategory`:
+  * 'all' | 'spot' | 'futures' | 'bots' | 'funding' | 'earn'
+
+--------------------------------------------------------------------------------
+5. HISTÓRICO DAS MODIFICAÇÕES IMPLEMENTADAS
+--------------------------------------------------------------------------------
+A) Higienização e Remoção de Dados Fictícios:
+   - Removidos trades e holds de exemplo (`mock-1` a `mock-8`).
+   - `initialTrades` e `initialHolds` inicializados como `[]`.
+   - Adicionada limpeza automática no LocalStorage na carga inicial para eliminar 
+     qualquer dado residual que contenha prefixos fictícios.
+   - Criada a aba "Configurações > Gerenciar Dados" no menu lateral para que o 
+     usuário possa limpar dados de Trades, Holds ou Zerar Tudo com 1 clique.
+   - Gráficos e indicadores do Dashboard (Drawdown, Win Rate, Profit Factor) 
+     recalculados com matemática 100% dinâmica baseada em dados reais.
+
+B) Cadastro de Instituições com Campos de API (`InstitutionsManager.tsx`):
+   - Formulário com campos para `API Key`, `API Secret` (com alternância de visibilidade),
+     `Passphrase / Senha da API` (para Bitget, OKX e KuCoin) e seleção de ambiente 
+     (`Produção Mainnet` vs `Testnet/Demo`).
+   - Botão "Testar Conexão Agora" direto no formulário com medição de latência em ms.
+   - Cada corretora salva na listagem possui botão "Sincronizar API" que abre o assistente.
+
+C) Assistente de Sincronização e Importação Seletiva (`ExchangeSyncModal.tsx`):
+   - O usuário escolhe o tipo de dado: "Saldos e Posições da Carteira" ou "Histórico de Trades".
+   - Seletor de Contas: Permite escolher entre:
+     * Todas as Contas
+     * Conta Spot (À Vista)
+     * Conta Futuros (USDT-M e Coin-M com alavancagem, margem e liquidação)
+     * Bots e Estratégias (Grid Bot, DCA Martingale)
+     * Financiamento (Funding / P2P)
+     * Rendimentos (Earn / Staking)
+   - Exibição de dados obtidos em tabela com caixas de seleção individuais e "Selecionar Todos".
+   - Filtros dinâmicos por moeda (ex: buscar apenas BTC) e opção de ocultar poeira (< $1).
+   - Inserção Direcionada: Dois botões explícitos no rodapé do modal:
+     1. "Inserir na Mesa de Operações (Trade Desk)"
+     2. "Inserir na Carteira Spot (Hold Desk)"
+   - Redirecionamento automático e feedback visual ao concluir.
+
+D) Sistema de Notificações Visuais no Topo da Tela (`PriceAlertsBanner.tsx`):
+   - Componente visual fixado no topo da área principal de conteúdo em `App.tsx`.
+   - Monitoramento contínuo em tempo real cruzando todos os trades com status 'Aberto' 
+     contra as cotações atuais de mercado (`coinPrices`).
+   - Dispara dois tipos de alertas destacados:
+     1. 🔴 ALERTA DE STOP LOSS:
+        - Para Long: se `preco_atual <= stop_loss`
+        - Para Short: se `preco_atual >= stop_loss`
+        - Exibe: Ticker, corretora, preço de entrada, preço de stop, cotação atual, 
+          e cálculo do Loss estimado em USD e %.
+        - Ação: Botão "Executar Stop" (liquida o trade imediatamente no diário como `Fechado_Loss`).
+     2. 🟢 ALERTA DE ALVO ATINGIDO:
+        - Verifica Alvo 1 até Alvo 6.
+        - Identifica o alvo mais alto atingido no momento.
+        - Exibe se é alvo parcial ou Alvo Final (100%).
+        - Ação: Botão "Realizar Alvo" (liquida o trade como `Fechado_Gain`).
+   - Botão Global "Executar Fechamentos Automáticos": executa a validação em lote através 
+     do motor central `runValidationEngine`.
+   - Botão "Ver Mesa": alterna a tela para a Trade Desk com a operação em evidência.
+   - Botão "Dispensar (X)": permite ao usuário fechar o alerta para a sessão atual.
+
+E) Expansão para 6 Alvos de Take Profit na Tela de Operações:
+   - Formulário de Trades (`NewTradeForm.tsx`):
+     * Adicionados campos visuais e estados dedicados para Alvo 4, Alvo 5 e Alvo 6, 
+       totalizando 6 metas de saída (Take Profit).
+     * Grid responsivo moderno (6 colunas em telas amplas) com exibição automática 
+       da distância percentual (+% / -%) em relação ao preço de entrada.
+     * Validações progressivas completas para operações Long (A1 < A2 < A3 < A4 < A5 < A6) 
+       e Short (A1 > A2 > A3 > A4 > A5 > A6).
+     * Calculadora de Risco atualizada com projeção para os 6 alvos com múltiplos de R.
+     * Envio dos 6 alvos completos (`alvo_1` a `alvo_6`) na submissão e edição de ordens.
+   - Mesa de Operações (`TradeDeskView.tsx`):
+     * A barra visual horizontal de Track (`calcularPosicoesTrack`) agora mapeia e 
+       dimensiona proporcionalmente os 6 alvos (`A1` a `A6`) e stops (`S1` a `S3`), 
+       posicionando o triângulo de navegação com precisão adaptativa.
+     * A coluna "Alvo" avalia todos os alvos configurados (`A1` a `A6`), exibindo 
+       o valor do alvo mais distante cadastrado e o badge do número total de alvos definidos.
+     * O modal de "Detalhes / Raio-X" na aba de Execução exibe a grade completa dos 6 alvos 
+       com valores individuais e status.
+
+--------------------------------------------------------------------------------
+6. DIAGNÓSTICO TÉCNICO DA API DA BITGET V2
+--------------------------------------------------------------------------------
+Durante a integração da API da Bitget, foram levantados detalhes essenciais para 
+resolução de erros de autenticação:
+
+1. Endpoints Utilizados:
+   - Verificação de horário do servidor: `GET /api/v2/public/time`
+   - Saldos Spot: `GET /api/v2/spot/account/assets`
+   - Saldos Funding: `GET /api/v2/spot/account/funding-assets`
+   - Contas de Futuros USDT-M: `GET /api/v2/mix/account/accounts?productType=USDT-FUTURES`
+   - Posições Abertas de Futuros: `GET /api/v2/mix/position/all-position?productType=USDT-FUTURES`
+
+2. Formato de Assinatura (HMAC SHA-256 Base64):
+   - String pré-hash = `timestamp + method.toUpperCase() + requestPath + (body || '')`
+   - Algoritmo: HMAC-SHA256 codificado em Base64 usando a `api_secret`.
+
+3. Cabeçalhos HTTP Obrigatórios:
+   - `ACCESS-KEY`: Chave de API pública.
+   - `ACCESS-SIGN`: Assinatura HMAC Base64 gerada.
+   - `ACCESS-TIMESTAMP`: Timestamp em milissegundos idêntico ao usado no prehash.
+   - `ACCESS-PASSPHRASE`: Senha configurada na criação da chave na Bitget.
+   - `Content-Type`: 'application/json'
+
+4. Principais Códigos de Erro da Bitget e Causas Identificadas:
+   - `40037` / `40014`: "Apikey does not exist" -> A API Key foi digitada incorretamente 
+     ou criada no ambiente errado (ex: chave Demo/Testnet tentada na Mainnet).
+   - `40006`: "Invalid ACCESS_KEY" -> Comum na Bitget quando:
+     a) A chave foi configurada com restrição de IP (IP Whitelist) no painel da Bitget;
+     b) A Passphrase não foi informada ou não coincide com a chave criada;
+     c) O formato do cabeçalho ou espaços extras no início/fim ao copiar e colar.
+   - `40015`: "Signature error" -> A `api_secret` está incorreta ou houve divergência 
+     entre a query string da URL e a string pré-hash assinada.
+   - `40017`: "Passphrase error" -> A senha digitada é a senha de login da conta Bitget 
+     em vez da "Senha da API" (Passphrase criada junto com a chave).
+   - `40005`: "Request timestamp expired" -> Diferença superior a 30 segundos entre 
+     o relógio local do usuário e o relógio dos servidores da Bitget.
+
+5. Restrições de CORS e Proxies:
+   - Chamadas diretas do navegador (`fetch('https://api.bitget.com/...')`) com cabeçalhos 
+     personalizados (`ACCESS-KEY`, etc.) são bloqueadas pelo Cloudflare da Bitget com 
+     HTTP 403 no preflight OPTIONS.
+   - O proxy local `/bitget-api` no `vite.config.ts` encaminha as requisições via backend 
+     do Vite, contornando o bloqueio de CORS de forma segura.
+
+--------------------------------------------------------------------------------
+7. RECOMENDAÇÕES E SOLUÇÕES APLICADAS PARA A API DA BITGET
+--------------------------------------------------------------------------------
+1. Sincronismo de Relógio com o Servidor (`getBitgetServerTimestamp`):
+   - A função `getBitgetServerTimestamp()` consulta dinamicamente `/api/v2/public/time` 
+     e calcula o `offset` em milissegundos entre o cliente e o servidor da Bitget, 
+     eliminando o erro `40005` (timestamp expirado/dessincronizado).
+2. Diagnóstico Inteligente de Erros (`parseBitgetError`):
+   - Os erros `40006`, `40014`, `40015`, `40017`, `40019`, `40072` agora são traduzidos 
+     em linguagem clara diretamente na interface, exibindo instruções de ajuste no painel da Bitget:
+     * `40006` (Invalid ACCESS_KEY): Orientação para desmarcar restrição de IP se estiver em IP dinâmico 
+       e confirmar que a Passphrase informada é a da API e não a de login.
+     * `40015` (Signature error): Alerta de divergência no API Secret com recomendação de gerar novo par.
+     * `40017` (Passphrase error): Instrução clara sobre a senha específica da API.
+3. Propagação dos 6 Alvos de Take Profit na Sincronização:
+   - Ao importar histórico de ordens ou saldos da Bitget para a Mesa de Operações, 
+     o sistema gera e preenche progressivamente os 6 alvos de saída (`alvo_1` a `alvo_6`).
+4. Fallback Seguro:
+   - Se a Bitget rejeitar credenciais ou estiver com IP restrito, a aplicação não quebra: 
+     exibe o diagnóstico explicativo e permite ao trader alternar ou revisar seus acessos.
+
+--------------------------------------------------------------------------------
+8. REGISTRO E IMPORTAÇÃO DO HISTÓRICO QUANTFURY (2024 - 2026)
+--------------------------------------------------------------------------------
+1. Processamento do Relatório Oficial de Trading Quantfury:
+   - Foram analisadas e consolidadas todas as transações das 11 páginas do relatório oficial 
+     do cliente (Período: 6 Jan. 2024 a 2 Out. 2026).
+   - O histórico engloba:
+     * 9 Posições Abertas / Ativas (DOT, POL, UNI, RENDER, BTC, AAVE, ARB, ADA, ETH) com todas as 
+       suas respectivas entradas escalonadas (DCA) e realizações parciais computadas.
+     * 45 Posições Fechadas / Encerradas com seus respectivos resultados de L&P realizados (Gain/Loss), 
+       incluindo operações Long e Short (STX, OP, SOL, ARB, AVAX, NEAR, LINK, ETH, AAVE, BTC, MATIC, 
+       RUNE, HBAR, APT, TAO, ADA).
+2. Estrutura de Armazenamento e Disponibilidade:
+   - Criado o módulo `src/data/quantfuryData.ts` contendo as listas `quantfuryTrades` e `quantfuryHoldRecords`.
+   - Adicionada a instituição "Quantfury" como CEX oficial (`#00D1FF`) em `initialInstitutions`.
+   - As cotações de todos os ativos negociados (DOT, POL, UNI, RENDER, AAVE, ARB, NEAR, RUNE, HBAR, 
+     TAO, APT, STX, OP) foram mapeadas no rastreador de preços.
+   - Ambas as telas da Trade Desk e da Hold Desk recebem os registros automaticamente.
+
+--------------------------------------------------------------------------------
+9. CORREÇÃO DAS AÇÕES DE LIMPEZA DE DADOS (CLEANUP & PERSISTÊNCIA)
+--------------------------------------------------------------------------------
+1. Causa Raiz Identificada:
+   - Os botões de limpeza usavam `window.confirm()`, que em ambientes incorporados (iframes)
+     é bloqueado ou silenciosamente cancelado pelo navegador.
+   - Além disso, a inicialização do estado em `useState` verificava `parsed.length > 0`; 
+     quando o usuário limpava os dados (array vazio `[]`), o sistema recarregava a lista 
+     padrão em vez de respeitar a intenção do usuário de manter a base limpa.
+2. Correções Aplicadas:
+   - Implementado modal de confirmação visual próprio (in-app dialog), livre de bloqueios 
+     de iframes ou restrições de permissões do navegador.
+   - Os botões da aba "Dados" ("Limpar Todos os Trades", "Limpar Todos os Holds" e "Zerar Tudo")
+     agora gravam `[]` explicitamente no `localStorage` e esvaziam o estado reativo.
+   - As telas da "Trade Desk" e da "Hold Desk" também receberam os modais de confirmação 
+     para os botões de "Limpar Trades", "Limpar Holds" e exclusão individual de aportes.
+
+--------------------------------------------------------------------------------
+10. REDESIGN VISUAL INSPIRADO NO CRYPTOCONTROL PRO (LEVEZA E MODERNIDADE)
+--------------------------------------------------------------------------------
+1. Princípios Aplicados (Conforme solicitação: alteração apenas visual, sem tocar conteúdo/regras):
+   - Paleta de Cores e Tokens CSS:
+     * Modo Escuro refinado com tons slate/navy (#0a0e17 e #111726) e bordas sutis (#1e293b).
+     * Modo Claro clean (#f8fafc e #ffffff) com bordas ultrafinas (#e2e8f0).
+     * Scrollbars modernas e discretas (5px com cantos arredondados).
+   - Barra Superior (Header) no estilo CryptoControl:
+     * Ticker tape de cotações em tempo real no topo com variação 24h e badge de status de mercado.
+     * Breadcrumbs dinâmicos para identificação clara da tela ativa.
+     * Acesso rápido à Simulação de Cotações e Nova Operação.
+   - Visão Geral (DashboardView):
+     * Banner de destaque do portfólio (Hero) com saldo consolidado em destaque ($XX,XXX.XX), 
+       indicadores inline de PnL flutuante/realizado e capital investido.
+     * Cards de métricas com tipografia mais leve e hierarquia visual equilibrada.
+     * Gráfico de área (Evolução do Patrimônio) com gradiente suave e eixos limpos.
+     * Lista de Alocação por Ativo com avatares circulares e barras de progresso modernas.
+   - Mesa de Operações (Trade Desk) e Portfólio Spot (Hold Desk):
+     * Tabelas com cabeçalhos discretos em caixa alta e espaçamento arejado.
+     * Bordas e divisores sutis que conferem leveza sem perder a densidade de dados.
+     * Todos os botões, filtros, ações, formulários e modais preservados em 100%.
+
+2. Refinamento de Tipografia e Redução de Textos Redundantes (Estilo CryptoControl):
+   - Tipografia Inter: Carregada com pesos balanceados e `tabular-nums` para alinhamento profissional dos valores de cripto.
+   - Limpeza de Títulos: Remoção de subtítulos redundantes em cards e headers, trazendo um visual limpo e contemporâneo.
+
+================================================================================
+FIM DA MEMÓRIA DESCRITIVA - DOCUMENTO ATUALIZADO E PRONTO PARA LEITURA DE QUALQUER IA
+================================================================================
+

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, 
   Calendar, 
@@ -8,18 +8,22 @@ import {
   Target, 
   FileText,
   AlertTriangle,
-  Lightbulb
 } from 'lucide-react';
-import { Instituicao, BrokerAccount } from '../types';
+import { Hold, Instituicao } from '../types';
+import { getPrimaryAccount } from '../lib/institutionAccounts';
+import { getLocalDateTimeInputValue } from '../lib/dateFormat';
 
 interface NewHoldFormProps {
   institutions: Instituicao[];
-  brokerAccounts?: BrokerAccount[];
+  holdToEdit?: Hold | null;
   onSubmitHold: (newHoldData: {
     data_hora: string;
     exchange: string;
+    conta_corretora_id?: string;
+    conta_corretora_nome?: string;
     moeda: string;
     tipo: 'Compra' | 'Venda';
+    tipo_posicao: 'Long' | 'Short';
     preco_compra: number;
     quantidade: number;
     valor_investido: number;
@@ -27,93 +31,199 @@ interface NewHoldFormProps {
     alvo_2: number | null;
     alvo_3: number | null;
     notas: string;
-    conta_corretora_id?: string;
-    conta_corretora_nome?: string;
   }) => void;
   onCancel: () => void;
+  onSwitchToTrade?: () => void;
 }
 
 export default function NewHoldForm({
   institutions,
-  brokerAccounts = [],
+  holdToEdit,
   onSubmitHold,
-  onCancel
+  onCancel,
+  onSwitchToTrade
 }: NewHoldFormProps) {
-  const getCurrentDateTime = () => {
-    const tzoffset = (new Date()).getTimezoneOffset() * 60000;
-    return new Date(Date.now() - tzoffset).toISOString().slice(0, 16);
+  const formatForDateTimeInput = (isoOrStr?: string) => {
+    if (!isoOrStr) return getLocalDateTimeInputValue();
+    const d = new Date(isoOrStr);
+    if (!isNaN(d.getTime())) return getLocalDateTimeInputValue(d);
+    return getLocalDateTimeInputValue();
   };
 
+  const resolveInitialAccountId = (instName: string, existingAccId?: string, existingAccName?: string) => {
+    const inst = institutions.find((i) => i.nome.toLowerCase() === instName.toLowerCase());
+    const accounts = inst?.contas || [];
+    if (existingAccId && accounts.some((a) => a.id === existingAccId)) return existingAccId;
+    if (existingAccName) {
+      const byName = accounts.find((a) => a.nome_conta.toLowerCase() === existingAccName.trim().toLowerCase());
+      if (byName) return byName.id;
+    }
+    return getPrimaryAccount(inst)?.id || '';
+  };
+
+  const initialExchange = holdToEdit?.exchange || institutions[0]?.nome || 'Binance';
+  const initialPosicao: 'Long' | 'Short' =
+    holdToEdit?.tipo_posicao || (holdToEdit?.tipo === 'Venda' ? 'Short' : 'Long');
+
   // State handles
-  const [dataHora, setDataHora] = useState(getCurrentDateTime());
-  const [exchange, setExchange] = useState(institutions[0]?.nome || 'Binance');
-  const [contaCorretoraId, setContaCorretoraId] = useState('');
-  const [contaCorretoraNome, setContaCorretoraNome] = useState('');
-  const [moeda, setMoeda] = useState('');
-  const [tipo, setTipo] = useState<'Compra' | 'Venda'>('Compra');
+  const [dataHora, setDataHora] = useState(() => formatForDateTimeInput(holdToEdit?.data_hora));
+  const [exchange, setExchange] = useState(initialExchange);
+  const [contaId, setContaId] = useState(() =>
+    resolveInitialAccountId(initialExchange, holdToEdit?.conta_corretora_id, holdToEdit?.conta_corretora_nome)
+  );
+  const [moeda, setMoeda] = useState(holdToEdit?.moeda || '');
+  const [tipoPosicao, setTipoPosicao] = useState<'Long' | 'Short'>(initialPosicao);
+  const [tipo, setTipo] = useState<'Compra' | 'Venda'>(holdToEdit?.tipo || 'Compra');
+
+  const selectedInstitution = institutions.find(
+    (inst) => inst.nome.toLowerCase() === exchange.toLowerCase()
+  );
+  const availableAccounts = selectedInstitution?.contas || [];
+  const resolvedAccount =
+    availableAccounts.find((acc) => acc.id === contaId) || getPrimaryAccount(selectedInstitution);
+
+  const handleExchangeChange = (nextExchange: string) => {
+    setExchange(nextExchange);
+    const nextInst = institutions.find(
+      (inst) => inst.nome.toLowerCase() === nextExchange.toLowerCase()
+    );
+    setContaId(getPrimaryAccount(nextInst)?.id || '');
+  };
   
-  const [precoCompra, setPrecoCompra] = useState('');
-  const [quantidade, setQuantidade] = useState('');
-  const [valorInvestido, setValorInvestido] = useState('');
+  const [precoCompra, setPrecoCompra] = useState(
+    holdToEdit ? String(holdToEdit.preco_compra) : ''
+  );
+  const [quantidade, setQuantidade] = useState(
+    holdToEdit ? String(holdToEdit.quantidade) : ''
+  );
+  const [valorInvestido, setValorInvestido] = useState(
+    holdToEdit ? String(holdToEdit.valor_investido) : ''
+  );
   
-  const [alvo1, setAlvo1] = useState('');
-  const [alvo2, setAlvo2] = useState('');
-  const [alvo3, setAlvo3] = useState('');
-  const [notas, setNotas] = useState('');
+  const [alvo1, setAlvo1] = useState(holdToEdit?.alvo_1 ? String(holdToEdit.alvo_1) : '');
+  const [alvo2, setAlvo2] = useState(holdToEdit?.alvo_2 ? String(holdToEdit.alvo_2) : '');
+  const [alvo3, setAlvo3] = useState(holdToEdit?.alvo_3 ? String(holdToEdit.alvo_3) : '');
+  const [notas, setNotas] = useState(holdToEdit?.notas || '');
   
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Helper parser
+  type FieldKey = 'preco' | 'qtd' | 'total';
+  const manualOrderRef = useRef<FieldKey[]>(holdToEdit ? ['qtd', 'preco'] : []);
+
+  useEffect(() => {
+    if (!holdToEdit) return;
+    const ex = holdToEdit.exchange || institutions[0]?.nome || 'Binance';
+    const pos: 'Long' | 'Short' =
+      holdToEdit.tipo_posicao || (holdToEdit.tipo === 'Venda' ? 'Short' : 'Long');
+    setDataHora(formatForDateTimeInput(holdToEdit.data_hora));
+    setExchange(ex);
+    setContaId(resolveInitialAccountId(ex, holdToEdit.conta_corretora_id, holdToEdit.conta_corretora_nome));
+    setMoeda(holdToEdit.moeda || '');
+    setTipoPosicao(pos);
+    setTipo(holdToEdit.tipo || 'Compra');
+    setPrecoCompra(String(holdToEdit.preco_compra));
+    setQuantidade(String(holdToEdit.quantidade));
+    setValorInvestido(String(holdToEdit.valor_investido));
+    setAlvo1(holdToEdit.alvo_1 ? String(holdToEdit.alvo_1) : '');
+    setAlvo2(holdToEdit.alvo_2 ? String(holdToEdit.alvo_2) : '');
+    setAlvo3(holdToEdit.alvo_3 ? String(holdToEdit.alvo_3) : '');
+    setNotas(holdToEdit.notas || '');
+    setValidationError(null);
+    manualOrderRef.current = ['qtd', 'preco'];
+  }, [holdToEdit, institutions]);
+
+  // Helper parser (suporta formato BR e US, ex: 2658,38 ou 2,658.38)
   const parseToFloat = (val: string): number => {
-    const clean = val.replace(',', '.').trim();
-    const parsed = parseFloat(clean);
+    const trimmed = val.trim();
+    if (!trimmed) return 0;
+
+    const lastComma = trimmed.lastIndexOf(',');
+    const lastDot = trimmed.lastIndexOf('.');
+    let normalized = trimmed;
+
+    if (lastComma !== -1 && lastDot !== -1) {
+      if (lastDot > lastComma) {
+        normalized = trimmed.replace(/,/g, '');
+      } else {
+        normalized = trimmed.replace(/\./g, '').replace(',', '.');
+      }
+    } else if (lastComma !== -1) {
+      normalized = trimmed.replace(',', '.');
+    } else if ((trimmed.match(/\./g) || []).length > 1) {
+      normalized = trimmed.replace(/\./g, '');
+    }
+
+    const parsed = parseFloat(normalized);
     return isNaN(parsed) ? 0 : parsed;
   };
 
-  // 3-way binding logic
+  const applySmartCalculation = (
+    changed: FieldKey,
+    rawStr: string,
+    nextP: number,
+    nextQ: number,
+    nextV: number
+  ) => {
+    const isClearedOrZero =
+      rawStr.trim() === '' ||
+      (changed === 'preco' && nextP <= 0) ||
+      (changed === 'qtd' && nextQ <= 0) ||
+      (changed === 'total' && nextV <= 0);
+
+    if (isClearedOrZero) {
+      manualOrderRef.current = manualOrderRef.current.filter((f) => f !== changed);
+      return;
+    }
+
+    const order = [...manualOrderRef.current.filter((f) => f !== changed), changed];
+    manualOrderRef.current = order;
+
+    const positiveCount = (nextP > 0 ? 1 : 0) + (nextQ > 0 ? 1 : 0) + (nextV > 0 ? 1 : 0);
+    let target: FieldKey | null = null;
+
+    if (positiveCount === 2) {
+      if (nextP > 0 && nextQ > 0 && nextV <= 0) target = 'total';
+      else if (nextP > 0 && nextV > 0 && nextQ <= 0) target = 'qtd';
+      else if (nextQ > 0 && nextV > 0 && nextP <= 0) target = 'preco';
+    } else if (positiveCount === 3) {
+      const validOthers = order.filter((f) => f !== changed);
+      const prevManual = validOthers.length > 0 ? validOthers[validOthers.length - 1] : null;
+
+      if (prevManual) {
+        const keep = new Set<FieldKey>([prevManual, changed]);
+        if (!keep.has('total')) target = 'total';
+        else if (!keep.has('qtd')) target = 'qtd';
+        else target = 'preco';
+      } else {
+        target = changed === 'total' ? 'qtd' : 'total';
+      }
+    }
+
+    if (target === 'qtd' && nextP > 0 && nextV > 0) {
+      setQuantidade(String(Number((nextV / nextP).toFixed(8))));
+    } else if (target === 'preco' && nextQ > 0 && nextV > 0) {
+      setPrecoCompra(String(Number((nextV / nextQ).toFixed(8))));
+    } else if (target === 'total' && nextP > 0 && nextQ > 0) {
+      setValorInvestido(String(Number((nextP * nextQ).toFixed(8))));
+    }
+  };
+
   const handlePrecoCompraChange = (rawVal: string) => {
     const val = rawVal.replace(/[^0-9.,]/g, '');
     setPrecoCompra(val);
-
-    const p = parseToFloat(val);
-    const q = parseToFloat(quantidade);
-    const v = parseToFloat(valorInvestido);
-
-    if (p > 0 && q > 0) {
-      setValorInvestido(String(Number((p * q).toFixed(8))));
-    } else if (p > 0 && v > 0) {
-      setQuantidade(String(Number((v / p).toFixed(8))));
-    }
+    applySmartCalculation('preco', val, parseToFloat(val), parseToFloat(quantidade), parseToFloat(valorInvestido));
   };
 
   const handleQuantidadeChange = (rawVal: string) => {
     const val = rawVal.replace(/[^0-9.,]/g, '');
     setQuantidade(val);
-
-    const q = parseToFloat(val);
-    const p = parseToFloat(precoCompra);
-    const v = parseToFloat(valorInvestido);
-
-    if (p > 0 && q > 0) {
-      setValorInvestido(String(Number((p * q).toFixed(8))));
-    } else if (q > 0 && v > 0) {
-      setPrecoCompra(String(Number((v / q).toFixed(8))));
-    }
+    applySmartCalculation('qtd', val, parseToFloat(precoCompra), parseToFloat(val), parseToFloat(valorInvestido));
   };
 
   const handleValorInvestidoChange = (rawVal: string) => {
     const val = rawVal.replace(/[^0-9.,]/g, '');
     setValorInvestido(val);
-
-    const v = parseToFloat(val);
-    const p = parseToFloat(precoCompra);
-    const q = parseToFloat(quantidade);
-
-    if (p > 0 && v > 0) {
-      setQuantidade(String(Number((v / p).toFixed(8))));
-    } else if (q > 0 && v > 0) {
-      setPrecoCompra(String(Number((v / q).toFixed(8))));
-    }
+    applySmartCalculation('total', val, parseToFloat(precoCompra), parseToFloat(quantidade), parseToFloat(val));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -152,205 +262,274 @@ export default function NewHoldForm({
     onSubmitHold({
       data_hora: dataHora,
       exchange,
+      conta_corretora_id: resolvedAccount?.id,
+      conta_corretora_nome: resolvedAccount?.nome_conta || 'Conta Principal',
       moeda: moeda.toUpperCase().trim(),
       tipo,
+      tipo_posicao: tipoPosicao,
       preco_compra: priceNum,
       quantidade: qtyNum,
       valor_investido: valueNum,
       alvo_1: parseOptionalAlvo(alvo1),
       alvo_2: parseOptionalAlvo(alvo2),
       alvo_3: parseOptionalAlvo(alvo3),
-      notas: notas.trim(),
-      conta_corretora_id: contaCorretoraId || undefined,
-      conta_corretora_nome: contaCorretoraNome || undefined,
+      notas: notas.trim()
     });
   };
 
   return (
-    <div id="new-hold-form-container" className="bg-[#0b0b0e] border border-zinc-850 rounded-lg max-w-4xl mx-auto shadow-2xl overflow-hidden transition-all duration-300">
+    <div id="new-hold-form-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 select-none font-sans text-[var(--text-main)]">
       
-      {/* Header */}
-      <div className="p-4 md:p-5 border-b border-zinc-900 bg-[#09090b] flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded bg-amber-500/10 text-amber-500 border border-amber-500/25">
-            <Target className="w-5 h-5" />
+      {/* ─── HEADER UNIFICADO: NOVA OPERAÇÃO + TOGGLE TRADE | HOLD + AÇÕES ─── */}
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap transition-colors">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${
+              tipoPosicao === 'Long' ? 'bg-emerald-500' : 'bg-rose-500'
+            }`} />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
+              {holdToEdit ? `EDITAR HOLD · ${holdToEdit.moeda}` : 'NOVA OPERAÇÃO'}
+            </h2>
           </div>
-          <div>
-            <h2 className="text-zinc-100 font-bold text-sm tracking-tight uppercase">Novo Lançamento - Hold Desk</h2>
-            <p className="text-[10px] text-zinc-500 uppercase font-mono tracking-widest leading-none">Gestão de Carteiras & Acumulação Spot</p>
-          </div>
+
+          {onSwitchToTrade && !holdToEdit && (
+            <>
+              <div className="h-4 w-px bg-[var(--border-color)] hidden sm:block" />
+              <div className="inline-flex items-center bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={onSwitchToTrade}
+                  className="px-2.5 py-1 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  Trade
+                </button>
+                <button
+                  type="button"
+                  className="px-2.5 py-1 rounded bg-blue-600 text-white font-medium cursor-default whitespace-nowrap"
+                >
+                  Hold
+                </button>
+              </div>
+            </>
+          )}
         </div>
-        <button 
-          onClick={onCancel}
-          className="text-zinc-500 hover:text-zinc-300 transition-colors p-1.5 hover:bg-zinc-900 rounded cursor-pointer"
-          title="Cancelar"
-          id="btn-close-hold-form"
-        >
-          <X className="w-4 h-4" />
-        </button>
+
+        <div className="flex items-center gap-1.5 ml-auto">
+          <button 
+            type="button"
+            onClick={onCancel}
+            className="flex items-center gap-1 px-2.5 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md text-xs font-medium transition-colors cursor-pointer"
+            id="btn-close-hold-form"
+          >
+            <X className="w-3.5 h-3.5" />
+            Voltar
+          </button>
+          <button
+            type="submit"
+            form="new-hold-form"
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5"
+          >
+            <Target className="w-3.5 h-3.5" />
+            {holdToEdit ? 'Salvar Alterações' : 'Registrar Hold'}
+          </button>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-5 md:p-6 space-y-6">
+      <form id="new-hold-form" onSubmit={handleSubmit} className="space-y-3 text-xs">
         
-        {/* Banner informativo de Hold */}
-        <div className="bg-amber-950/10 border border-amber-600/15 rounded p-3 flex gap-3 text-xs text-amber-300 leading-relaxed font-mono">
-          <Lightbulb className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-          <span>
-            <strong>Acumulação Automatizada:</strong> O HOLD foca no longo prazo sem margem técnica ou stop loss obrigatório. Os alvos de preço aqui servem de referência para realizações de lucro parciais planejados na sua tese de investimento.
-          </span>
-        </div>
-
         {validationError && (
-          <div className="bg-red-950/20 border border-red-500/30 rounded p-3 text-xs text-red-400 flex items-center gap-2.5 font-mono">
-            <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+          <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-2.5 text-xs text-rose-500 flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
             <span>{validationError}</span>
           </div>
         )}
 
-        {/* Bloco A: Ativo & Operação */}
-        <div className="space-y-3.5 bg-zinc-950/40 p-4 border border-zinc-900 rounded">
-          <div className="flex items-center gap-2 mb-1">
-            <Info className="w-3.5 h-3.5 text-zinc-500" />
-            <h3 className="font-bold uppercase tracking-wider text-zinc-200 text-[11px]">Dados Gerais</h3>
+        {/* Bloco A: Geral & Direção */}
+        <div className="bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-3">
+          <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
+            <Info className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <h3 className="font-semibold text-[var(--text-main)] text-xs">Geral</h3>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                DATA/HORA DO REGISTRO
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Data / Hora
               </label>
               <div className="relative">
-                <Calendar className="w-3.5 h-3.5 absolute left-2 top-2 text-zinc-650" />
+                <Calendar className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--text-muted)]" />
                 <input
                   type="datetime-local"
                   value={dataHora}
                   onChange={(e) => setDataHora(e.target.value)}
-                  className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 pl-7.5 text-zinc-200 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-8 pr-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                   required
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                Exchange / Carteira
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Corretora / Carteira
               </label>
               <select
                 value={exchange}
-                onChange={(e) => setExchange(e.target.value)}
-                className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 text-zinc-200 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                onChange={(e) => handleExchangeChange(e.target.value)}
+                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
                 required
               >
                 {institutions.map(inst => (
                   <option key={inst.id} value={inst.nome}>{inst.nome}</option>
                 ))}
               </select>
-
-              {brokerAccounts && brokerAccounts.length > 0 && (
-                <div className="mt-1.5">
-                  <select
-                    value={contaCorretoraId}
-                    onChange={(e) => {
-                      const id = e.target.value;
-                      setContaCorretoraId(id);
-                      const found = brokerAccounts.find(a => a.id === id);
-                      if (found) {
-                        setContaCorretoraNome(found.nome_conta);
-                        if (found.broker) setExchange(found.broker);
-                      } else {
-                        setContaCorretoraNome('');
-                      }
-                    }}
-                    className="w-full bg-[#07070a] border border-zinc-800 rounded p-1 text-[11px] text-green-400 font-mono focus:outline-none focus:border-green-500 cursor-pointer"
-                  >
-                    <option value="">Vincular a uma Conta de Corretora (Opcional)</option>
-                    {brokerAccounts.map(acc => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.broker}: {acc.nome_conta}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
 
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                Ativo (Ticker)
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Conta
+              </label>
+              <select
+                value={resolvedAccount?.id || ''}
+                onChange={(e) => setContaId(e.target.value)}
+                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
+                disabled={availableAccounts.length === 0}
+              >
+                {availableAccounts.length > 0 ? (
+                  availableAccounts.map(acc => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.nome_conta}{acc.codigo_id ? ` (${acc.codigo_id})` : ''}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">Conta Principal</option>
+                )}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Ativo
               </label>
               <input
                 type="text"
-                placeholder="Ex: BTC, ETH"
+                placeholder="BTC"
                 value={moeda}
                 onChange={(e) => setMoeda(e.target.value.toUpperCase())}
-                className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 text-white placeholder-zinc-700 uppercase font-bold focus:outline-none focus:border-amber-500 text-xs font-mono"
+                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] placeholder:text-[var(--text-muted)] uppercase font-normal focus:outline-none focus:border-blue-500 text-xs font-mono"
                 required
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                Tipo de Movimento
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Posição
               </label>
-              <div className="grid grid-cols-2 gap-1 bg-[#050507] border border-zinc-850 p-1 rounded">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipoPosicao('Long');
+                    setTipo('Compra');
+                  }}
+                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                    tipoPosicao === 'Long'
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/50'
+                  }`}
+                >
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Long
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipoPosicao('Short');
+                    setTipo('Venda');
+                  }}
+                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                    tipoPosicao === 'Short'
+                      ? 'bg-rose-600 border-rose-600 text-white'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-rose-600 dark:text-rose-400 hover:border-rose-500/50'
+                  }`}
+                >
+                  <TrendingDown className="w-3.5 h-3.5" />
+                  Short
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                  Movimento
+                </label>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  {(tipoPosicao === 'Long' && tipo === 'Compra') || (tipoPosicao === 'Short' && tipo === 'Venda')
+                    ? 'Abertura / Adição'
+                    : 'Redução / Fecho'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setTipo('Compra')}
-                  className={`py-1 text-[10px] font-bold rounded cursor-pointer transition-all flex items-center justify-center gap-1.5 ${
+                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipo === 'Compra'
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-extrabold'
-                      : 'text-zinc-500 hover:text-zinc-300'
+                      ? 'bg-blue-600 border-blue-600 text-white'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
-                  <TrendingUp className="w-3 h-3" />
-                  APORTE
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Compra
                 </button>
                 <button
                   type="button"
                   onClick={() => setTipo('Venda')}
-                  className={`py-1 text-[10px] font-bold rounded cursor-pointer transition-all flex items-center justify-center gap-1.5 ${
+                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipo === 'Venda'
-                      ? 'bg-orange-500/10 text-orange-400 border border-orange-500/30 font-extrabold'
-                      : 'text-zinc-500 hover:text-zinc-300'
+                      ? 'bg-amber-600 border-amber-600 text-white'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
-                  <TrendingDown className="w-3 h-3" />
-                  REALIZAR
+                  <TrendingDown className="w-3.5 h-3.5" />
+                  Venda
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bloco B: Valuation & 3-Way Calculadora */}
-        <div className="space-y-3.5 bg-zinc-950/40 p-4 border border-zinc-900 rounded">
-          <div className="flex items-center gap-2 mb-1">
-            <Info className="w-3.5 h-3.5 text-zinc-500" />
-            <h3 className="font-bold uppercase tracking-wider text-zinc-200 text-[11px]">Valuation & Inteligência Financeira (3-Way)</h3>
+        {/* Bloco B: Valores */}
+        <div className="bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-3">
+          <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
+            <Info className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <h3 className="font-semibold text-[var(--text-main)] text-xs">Execução</h3>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                {tipo === 'Compra' ? 'Cotação na Compra' : 'Cotação na Venda'}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                {tipo === 'Compra' ? 'Preço de Compra ($)' : 'Preço de Venda ($)'}
               </label>
               <div className="relative">
-                <span className="absolute left-2.5 top-1.5 text-zinc-650 font-bold">$</span>
+                <span className="absolute left-2.5 top-2 text-[var(--text-muted)]">$</span>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={precoCompra}
                   onChange={(e) => handlePrecoCompraChange(e.target.value)}
-                  className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 pl-5.5 text-zinc-200 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
                   required
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                Quantidade de Moedas
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Quantidade
               </label>
               <input
                 type="text"
@@ -358,129 +537,110 @@ export default function NewHoldForm({
                 placeholder="0.00"
                 value={quantidade}
                 onChange={(e) => handleQuantidadeChange(e.target.value)}
-                className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 text-zinc-200 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
                 required
               />
             </div>
 
-            <div>
-              <label className="block text-zinc-400 text-[9px] uppercase tracking-wider mb-1 font-bold">
-                Valor Total (USD)
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-normal text-[var(--text-muted)]">
+                Total ($)
               </label>
               <div className="relative">
-                <span className="absolute left-2.5 top-1.5 text-zinc-650 font-bold">$</span>
+                <span className="absolute left-2.5 top-2 text-[var(--text-muted)]">$</span>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={valorInvestido}
                   onChange={(e) => handleValorInvestidoChange(e.target.value)}
-                  className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 pl-5.5 text-amber-400 font-bold focus:outline-none focus:border-amber-500 text-xs font-mono"
+                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] font-normal focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
                   required
                 />
               </div>
             </div>
           </div>
-          
-          {quantidade && precoCompra && (
-            <div className="mt-2.5 pt-2 border-t border-zinc-900 bg-black/20 p-2 rounded text-[10px] text-zinc-400 flex items-center justify-between font-mono">
-              <span>Status Estimado da Transação:</span>
-              <span>
-                Volume Real: <strong className="text-zinc-200">${(parseToFloat(quantidade) * parseToFloat(precoCompra)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</strong>
-              </span>
-            </div>
-          )}
         </div>
 
-        {/* Bloco C: Alvos long term */}
-        <div className="space-y-3.5 bg-zinc-950/40 p-4 border border-zinc-900 rounded">
-          <div className="flex items-center gap-2 mb-1">
-            <Target className="w-3.5 h-3.5 text-zinc-500" />
-            <h3 className="font-bold uppercase tracking-wider text-zinc-200 text-[11px]">Realizações Planejadas (Alvos Remotos)</h3>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-zinc-500 text-[8px] uppercase font-bold text-center mb-1">Alvo de Saída 1 (Opcional)</label>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1.5 text-zinc-650 text-xs">$</span>
+        {/* Bloco C: Alvos & Notas */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-7 bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-3">
+            <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
+              <Target className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <h3 className="font-semibold text-[var(--text-main)] text-xs">Alvos (Opcional)</h3>
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] text-[var(--text-muted)]">Alvo 1 ($)</label>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={alvo1}
                   onChange={(e) => setAlvo1(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 pl-5 text-center text-zinc-300 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-zinc-500 text-[8px] uppercase font-bold text-center mb-1">Alvo de Saída 2 (Opcional)</label>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1.5 text-zinc-650 text-xs">$</span>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] text-[var(--text-muted)]">Alvo 2 ($)</label>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={alvo2}
                   onChange={(e) => setAlvo2(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 pl-5 text-center text-zinc-300 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-zinc-500 text-[8px] uppercase font-bold text-center mb-1">Alvo de Saída 3 (Opcional)</label>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1.5 text-zinc-650 text-xs">$</span>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] text-[var(--text-muted)]">Alvo 3 ($)</label>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={alvo3}
                   onChange={(e) => setAlvo3(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="w-full bg-[#050507] border border-zinc-850 rounded p-1.5 pl-5 text-center text-zinc-300 focus:outline-none focus:border-amber-500 text-xs font-mono"
+                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                 />
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Bloco D: Tese de Investimento */}
-        <div className="space-y-3.5 bg-zinc-950/40 p-4 border border-zinc-900 rounded">
-          <div className="flex items-center gap-2 mb-1">
-            <FileText className="w-3.5 h-3.5 text-zinc-500" />
-            <h3 className="font-bold uppercase tracking-wider text-zinc-200 text-[11px]">Tese de Investimento & Fundamentalista</h3>
-          </div>
-          <div>
+          <div className="lg:col-span-5 bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-2.5">
+            <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
+              <FileText className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <h3 className="font-semibold text-[var(--text-main)] text-xs">Notas</h3>
+            </div>
             <textarea
               value={notas}
               onChange={(e) => setNotas(e.target.value)}
-              placeholder="Descreva aqui por que você considera este ativo viável de carregar a longo prazo. Liste os fundamentos que apoiam este aporte (Halving, tokenomics, parcerias, utilidade, etc)..."
-              rows={4}
-              className="w-full bg-[#050507] border border-zinc-850 p-2.5 rounded text-zinc-300 placeholder-zinc-800 text-xs focus:outline-none focus:border-amber-500 leading-relaxed font-mono resize-none"
+              placeholder="Anotações sobre a operação..."
+              rows={2}
+              className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] p-2.5 rounded-lg text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-xs focus:outline-none focus:border-blue-500 leading-relaxed resize-none"
             />
           </div>
         </div>
 
         {/* Buttons footer */}
-        <div className="pt-2 flex justify-end gap-3 border-t border-zinc-900">
+        <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 border border-zinc-800 hover:border-zinc-750 text-zinc-400 hover:text-zinc-200 rounded text-xs font-mono font-bold transition-colors cursor-pointer"
+            className="px-3 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md text-xs font-medium transition-colors cursor-pointer"
             id="btn-cancel-hold-form-submit"
           >
-            CANCELAR
+            Cancelar
           </button>
           
           <button
             type="submit"
-            className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded text-xs font-mono font-extrabold transition-colors cursor-pointer shadow-md"
+            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer"
             id="btn-confirm-hold-form-submit"
           >
-            CONFIRMAR LANÇAMENTO
+            {holdToEdit ? 'Salvar Alterações' : 'Registrar Hold'}
           </button>
         </div>
 

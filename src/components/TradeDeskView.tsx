@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
 } from 'recharts';
@@ -6,16 +6,43 @@ import {
   Plus, 
   Trash2, 
   Search, 
-  Upload, 
-  Download,
   CheckCircle2,
   Calendar,
   Layers,
   ArrowUpRight,
   Pencil,
-  Link2
+  Check,
+  X,
+  TrendingUp,
+  Target,
+  SlidersHorizontal,
+  Flag,
+  Eye,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  BookOpen
 } from 'lucide-react';
-import { Trade, CoinPrice, TradeStatus, Instituicao, BrokerAccount } from '../types';
+import { Trade, CoinPrice, TradeStatus, Instituicao, PendingExitRequest } from '../types';
+import InstitutionIcon from './InstitutionIcon';
+import CryptoTokenIcon from './CryptoTokenIcon';
+import TablePagination from './TablePagination';
+import { formatDateDDMMAA, formatDateTimeDDMMAAHHMM, getLocalDateTimeInputValue } from '../lib/dateFormat';
+import { resolveRecordAccount } from '../lib/institutionAccounts';
+import { calculateTradeTrack } from '../lib/tradeTrack';
+import { getTradeLeverage } from '../lib/portfolioMath';
+import {
+  applyTradeExit,
+  getActiveTradeQuantity,
+  getRemainingTradeFee,
+  parseTradeDiaryFields,
+  parseTradeEntryHistory,
+  parseTradeExitHistory,
+  parseTradeTargetClosePercents,
+  rebalanceTargetClosePercentsAfterPartialExit,
+  TradeDiaryFields,
+  updateTradeDiaryNotas,
+} from '../lib/tradeMerge';
 
 const calcTargetPnlPercent = (entryPrice: number, targetVal: number, tipo?: 'Long' | 'Short') => {
   if (!entryPrice || !targetVal) return '';
@@ -94,7 +121,12 @@ const renderStatusArrow = (trade: { status: string; direcao: 'LONG' | 'SHORT' })
   );
 };
 
-const calcularValorTotal = (trade: { buyPrice: number; quantity: number }) => {
+const calcularValorTotal = (trade: { buyPrice: number; quantity: number; alavancagem?: number }) => {
+  const mult = trade.alavancagem && trade.alavancagem > 1 ? trade.alavancagem : 1;
+  return trade.buyPrice * trade.quantity * mult;
+};
+
+const calcularMargem = (trade: { buyPrice: number; quantity: number }) => {
   return trade.buyPrice * trade.quantity;
 };
 
@@ -135,6 +167,12 @@ const formatPreciso = (value: number | string | null | undefined, decimals = 9) 
   return num.toFixed(decimals);
 };
 
+const formatShortAccountLabel = (accountName?: string) => {
+  const clean = (accountName || '').trim();
+  if (!clean || clean.toLowerCase() === 'conta principal') return 'Principal';
+  return clean;
+};
+
 const classificarTempoTrade = (dataEntrada: string, dataSaida: string) => {
   const entrada = new Date(dataEntrada).getTime();
   const saida = new Date(dataSaida).getTime();
@@ -146,112 +184,157 @@ const classificarTempoTrade = (dataEntrada: string, dataSaida: string) => {
   return 'POSITION';
 };
 
-function getLogoUrl(ticker: string): string {
-  const mapaLogos: Record<string, string> = {
-    'BTC': 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
-    'ETH': 'https://assets.coingecko.com/coins/images/279/large/ethereum.png',
-    'SOL': 'https://assets.coingecko.com/coins/images/4128/large/solana.png',
-    'XRP': 'https://assets.coingecko.com/coins/images/44/large/xrp-symbol-white-128.png',
-    'AVAX': 'https://assets.coingecko.com/coins/images/12559/large/Avalanche_Circle_RedWhite_Trans.png',
-    'LINK': 'https://assets.coingecko.com/coins/images/877/large/chainlink-new-logo.png',
-    'DOGE': 'https://assets.coingecko.com/coins/images/5/large/dogecoin.png',
-    'ADA': 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
-    'MATIC': 'https://assets.coingecko.com/coins/images/4713/large/matic-token-icon.png',
-    'XVS': 'https://assets.coingecko.com/coins/images/11867/large/Venus-logo.png',
-    'ICP': 'https://assets.coingecko.com/coins/images/14495/large/Infinity.png',
-    'BNB': 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
-  };
-  return mapaLogos[ticker] || `https://cryptoicons.org/api/icon/${ticker.toLowerCase()}/32`;
+interface TradeTrackBarProps {
+  compra: number;
+  cotacao: number;
+  stopLoss?: number | null;
+  targets?: Array<number | null | undefined>;
+  direcao: 'LONG' | 'SHORT';
+  status?: string;
+  pnl?: number;
+  quantidade?: number;
+  alavancagem?: number;
+  precoSaida?: number | null;
+  compact?: boolean;
 }
 
-interface PositionTrackItem {
-  label: string;
-  preco: number;
-  tipo: 'stop' | 'entrada' | 'alvo';
-}
-
-function calcularPosicoesTrack(trade: any): { posicoes: PositionTrackItem[]; posicaoTriangulo: number } {
-  const compra = Number(trade.compra) || 0;
-  const stopLoss = Number(trade.stopLoss) || 0;
-  const cotacao = Number(trade.cotacao) || compra;
-  const alvo1 = Number(trade.alvo1) || 0;
-  const alvo2 = Number(trade.alvo2) || 0;
-  const alvo3 = Number(trade.alvo3) || 0;
-  const direcao = trade.direcao || 'LONG';
-
-  const distanciaStop = Math.abs(compra - stopLoss);
-
-  let s1, s2, s3;
-  if (direcao === 'LONG') {
-    s1 = compra - (distanciaStop * 0.30);
-    s2 = compra - (distanciaStop * 0.70);
-    s3 = stopLoss;
-  } else {
-    s1 = compra + (distanciaStop * 0.30);
-    s2 = compra + (distanciaStop * 0.70);
-    s3 = stopLoss;
-  }
-
-  let posicoes: PositionTrackItem[];
-  if (direcao === 'LONG') {
-    posicoes = [
-      { label: 'S3', preco: s3, tipo: 'stop' },
-      { label: 'S2', preco: s2, tipo: 'stop' },
-      { label: 'S1', preco: s1, tipo: 'stop' },
-      { label: 'E', preco: compra, tipo: 'entrada' },
-      { label: 'A1', preco: alvo1, tipo: 'alvo' },
-      { label: 'A2', preco: alvo2, tipo: 'alvo' },
-      { label: 'A3', preco: alvo3, tipo: 'alvo' },
-    ];
-  } else {
-    posicoes = [
-      { label: 'A3', preco: alvo3, tipo: 'alvo' },
-      { label: 'A2', preco: alvo2, tipo: 'alvo' },
-      { label: 'A1', preco: alvo1, tipo: 'alvo' },
-      { label: 'E', preco: compra, tipo: 'entrada' },
-      { label: 'S1', preco: s1, tipo: 'stop' },
-      { label: 'S2', preco: s2, tipo: 'stop' },
-      { label: 'S3', preco: s3, tipo: 'stop' },
-    ];
-  }
-
-  let posicaoTriangulo = 3;
-  let menorDistancia = Infinity;
-
-  posicoes.forEach((pos, index) => {
-    if (pos.preco > 0) {
-      const dist = Math.abs(cotacao - pos.preco);
-      if (dist < menorDistancia) {
-        menorDistancia = dist;
-        posicaoTriangulo = index;
-      }
-    }
+const TradeTrackBar: React.FC<TradeTrackBarProps> = ({
+  compra,
+  cotacao,
+  stopLoss,
+  targets,
+  direcao,
+  status,
+  pnl,
+  quantidade,
+  alavancagem,
+  precoSaida,
+  compact = false,
+}) => {
+  const track = calculateTradeTrack({
+    compra,
+    cotacao,
+    stopLoss,
+    targets,
+    direcao,
+    status,
+    pnl,
+    quantidade,
+    alavancagem,
+    precoSaida,
   });
 
-  if (trade.status !== 'OPEN' && trade.trackPosicao !== undefined) {
-    posicaoTriangulo = trade.trackPosicao;
-  }
+  const markerColor =
+    track.tone === 'profit'
+      ? 'text-emerald-400'
+      : track.tone === 'stop'
+        ? 'text-rose-400'
+        : track.tone === 'entry'
+          ? 'text-blue-400'
+          : 'text-zinc-400';
+  const markerBg =
+    track.tone === 'profit'
+      ? 'bg-emerald-400'
+      : track.tone === 'stop'
+        ? 'bg-rose-400'
+        : track.tone === 'entry'
+          ? 'bg-blue-400'
+          : 'bg-zinc-400';
 
-  return { posicoes, posicaoTriangulo };
-}
+  const fillStart = Math.min(track.entryPercent, track.markerPercent);
+  const fillWidth = Math.abs(track.markerPercent - track.entryPercent);
+  const isProfitSide = track.markerPercent >= track.entryPercent;
+  const fillColor =
+    track.tone === 'neutral'
+      ? 'bg-zinc-500'
+      : isProfitSide
+        ? 'bg-gradient-to-r from-blue-500 to-emerald-400'
+        : 'bg-gradient-to-l from-amber-500 to-rose-500';
 
-function corTriangulo(posicaoTriangulo: number, status: string, direcao: 'LONG' | 'SHORT'): string {
-  if (status === 'WIN') return 'text-green-400';
-  if (status === 'LOSS') return 'text-red-400';
-  if (status === 'CLOSE') return 'text-zinc-500';
+  return (
+    <div className={`w-full flex flex-col ${compact ? 'gap-0.5' : 'gap-1'} select-none`}>
+      {/* Labels + Marker Track */}
+      <div className={`relative w-full ${compact ? 'h-[22px]' : 'h-7'}`}>
+        {/* Labels row */}
+        <div className={`relative w-full ${compact ? 'h-3' : 'h-3.5'}`}>
+          {track.nodes.map((node, idx) => {
+            const alignClass =
+              node.xPercent <= 5
+                ? 'translate-x-0'
+                : node.xPercent >= 95
+                  ? '-translate-x-full'
+                  : '-translate-x-1/2';
 
-  if (direcao === 'LONG') {
-    if (posicaoTriangulo <= 1) return 'text-red-400';
-    if (posicaoTriangulo === 2) return 'text-yellow-400';
-    if (posicaoTriangulo === 3) return 'text-blue-400';
-    return 'text-green-400';
-  } else {
-    if (posicaoTriangulo <= 2) return 'text-green-400';
-    if (posicaoTriangulo === 3) return 'text-blue-400';
-    if (posicaoTriangulo === 4) return 'text-yellow-400';
-    return 'text-red-400';
-  }
-}
+            const labelClass =
+              node.tipo === 'stop'
+                ? node.reached
+                  ? 'text-rose-400 font-medium'
+                  : 'text-rose-400/75'
+                : node.tipo === 'entrada'
+                  ? 'text-blue-400 font-medium'
+                  : node.reached
+                    ? 'text-emerald-400 font-medium'
+                    : 'text-[var(--text-subtle)]';
+
+            return (
+              <span
+                key={`${node.label}-${idx}`}
+                className={`absolute top-0 ${compact ? 'text-[8.5px]' : 'text-[9px]'} leading-none tabular-nums ${alignClass} ${labelClass}`}
+                style={{ left: `${node.xPercent}%` }}
+                title={`${node.label}: $${node.price.toFixed(4)}`}
+              >
+                {node.label}
+              </span>
+            );
+          })}
+        </div>
+
+        {/* Bar + Ticks + Single Moving Marker */}
+        <div className={`relative w-full h-1.5 bg-zinc-800/90 rounded-full ${compact ? 'mt-0.5' : 'mt-1'}`}>
+          {/* Directional fill from Entry to current position */}
+          {fillWidth > 0.3 && (
+            <div
+              className={`absolute top-0 h-full rounded-full transition-all duration-300 ${fillColor}`}
+              style={{
+                left: `${fillStart}%`,
+                width: `${fillWidth}%`,
+              }}
+            />
+          )}
+
+          {/* Node tick dots */}
+          {track.nodes.map((node, idx) => (
+            <span
+              key={`tick-${node.label}-${idx}`}
+              className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full ${
+                node.tipo === 'stop'
+                  ? 'bg-rose-500/80'
+                  : node.tipo === 'entrada'
+                    ? 'bg-blue-400'
+                    : node.reached
+                      ? 'bg-emerald-400'
+                      : 'bg-zinc-600'
+              }`}
+              style={{ left: `${node.xPercent}%` }}
+            />
+          ))}
+
+          {/* Current position indicator */}
+          <span
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-[var(--bg-surface)] transition-all duration-300 shadow-sm ${markerBg}`}
+            style={{ left: `${track.markerPercent}%` }}
+            title={`Cotação atual: $${cotacao.toFixed(4)} (${track.statusLabel})`}
+          />
+        </div>
+      </div>
+
+      {/* Honest status summary */}
+      <div className={`flex items-center justify-between ${compact ? 'text-[9.5px]' : 'text-[10px]'} leading-tight tabular-nums`}>
+        <span className={markerColor}>{track.statusLabel}</span>
+      </div>
+    </div>
+  );
+};
 
 interface TradeDeskViewProps {
   trades: Trade[];
@@ -272,9 +355,10 @@ interface TradeDeskViewProps {
   onLaunchTradeClick: () => void;
   saldoBanca: number;
   setSaldoBanca: React.Dispatch<React.SetStateAction<number>>;
-  brokerAccounts?: BrokerAccount[];
-  onNavigateToBrokerConnections?: () => void;
-  onResetAllData?: () => void;
+  pendingExitQueue?: PendingExitRequest[];
+  onAdvanceExitQueue?: () => void;
+  onClearExitQueue?: () => void;
+  theme?: 'light' | 'dark';
 }
 
 export default function TradeDeskView({
@@ -296,11 +380,11 @@ export default function TradeDeskView({
   onLaunchTradeClick,
   saldoBanca,
   setSaldoBanca,
-  brokerAccounts = [],
-  onNavigateToBrokerConnections,
-  onResetAllData,
+  pendingExitQueue = [],
+  onAdvanceExitQueue,
+  onClearExitQueue,
+  theme = 'dark'
 }: TradeDeskViewProps) {
-  
   // Filtra apenas os trades que já foram encerrados (Fechado_Gain ou Fechado_Loss)
   const tradesFechados = trades.filter(t => t.status === 'Fechado_Gain' || t.status === 'Fechado_Loss');
 
@@ -387,8 +471,65 @@ export default function TradeDeskView({
   // Filter states
   const [tickerFilter, setTickerFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<TradeStatus | 'Todos'>('Todos');
-  const [filtroConta, setFiltroConta] = useState<string>('Todas');
+  const [exchangeFilter, setExchangeFilter] = useState('Todos');
+  const [accountFilter, setAccountFilter] = useState('Todos');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [sortField, setSortField] = useState<'data' | 'local' | 'ativo' | 'tipo' | 'resultado'>('data');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  const availableExchanges = React.useMemo(() => {
+    const map = new Map<string, string>();
+    institutions.forEach((i) => map.set(i.nome.trim().toLowerCase(), i.nome));
+    trades.forEach((t) => {
+      if (t.exchange) {
+        const key = t.exchange.trim().toLowerCase();
+        if (!map.has(key)) map.set(key, t.exchange.trim());
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [institutions, trades]);
+
+  const availableAccounts = React.useMemo(() => {
+    const options = new Map<string, { filterKey: string; label: string }>();
+    const addOpt = (instName: string, accKey: string, accName: string) => {
+      const instKey = instName.trim().toLowerCase();
+      if (exchangeFilter !== 'Todos' && instKey !== exchangeFilter.trim().toLowerCase()) return;
+      const filterKey = `${instKey}:::${accKey}`;
+      if (!options.has(filterKey)) {
+        options.set(filterKey, {
+          filterKey,
+          label: exchangeFilter === 'Todos' ? `${instName} • ${accName}` : accName,
+        });
+      }
+    };
+    institutions.forEach((inst) => {
+      (inst.contas || []).forEach((acc) => addOpt(inst.nome, acc.id, acc.nome_conta));
+    });
+    trades.forEach((t) => {
+      const resolved = resolveRecordAccount(t, institutions);
+      addOpt(t.exchange || 'Outra', resolved.key, resolved.nome);
+    });
+    return Array.from(options.values()).sort((a, b) => a.label.localeCompare(b.label));
+  }, [institutions, trades, exchangeFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [tickerFilter, statusFilter, exchangeFilter, accountFilter, sortField, sortDirection, trades.length]);
+
+  // Edição do Saldo da Banca
+  const [isEditingSaldo, setIsEditingSaldo] = useState(false);
+  const [tempSaldo, setTempSaldo] = useState(saldoBanca.toString());
+
+  const handleSaveSaldo = () => {
+    const parsed = parseFloat(tempSaldo);
+    if (!isNaN(parsed) && parsed >= 0) {
+      setSaldoBanca(parsed);
+      showNotification?.(`Saldo da banca atualizado para $${parsed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 'success');
+    }
+    setIsEditingSaldo(false);
+  };
 
   // Modal Encerramento State
   const [modalEncerramento, setModalEncerramento] = useState<{
@@ -398,14 +539,156 @@ export default function TradeDeskView({
     dataSaida: string;
     tipoSaida: 'TOTAL' | 'PARCIAL';
     quantidadeSaida: string | number;
+    hitTargetIndex: number | null;
+    stopMode: 'KEEP' | 'BREAKEVEN' | 'CUSTOM';
+    customStopLoss: string;
+    rebalanceTargets: boolean;
+    fromQueue: boolean;
+    alertReason?: string;
+    activeTab: 'SAIDA' | 'DIARIO';
+    diary: TradeDiaryFields;
   }>({
     isOpen: false,
-    trade: null, // Objeto do trade sendo encerrado
+    trade: null,
     cotacaoSaida: '',
-    dataSaida: new Date().toISOString().slice(0, 16), // Formato YYYY-MM-DDTHH:mm
-    tipoSaida: 'TOTAL', // 'TOTAL' ou 'PARCIAL'
-    quantidadeSaida: '', // Quantidade que está sendo vendida/comprada agora
+    dataSaida: getLocalDateTimeInputValue(),
+    tipoSaida: 'TOTAL',
+    quantidadeSaida: '',
+    hitTargetIndex: null,
+    stopMode: 'KEEP',
+    customStopLoss: '',
+    rebalanceTargets: true,
+    fromQueue: false,
+    alertReason: undefined,
+    activeTab: 'SAIDA',
+    diary: parseTradeDiaryFields(undefined),
   });
+
+  const buildExitModalTrade = React.useCallback(
+    (originalTrade: Trade) => {
+      const coinPriceObj = coinPrices.find(
+        (c) => c.moeda.toUpperCase() === originalTrade.moeda.toUpperCase()
+      );
+      const currentPrice = coinPriceObj ? coinPriceObj.current_price : originalTrade.preco_compra;
+      const isShort = originalTrade.tipo_operacao?.toUpperCase() === 'SHORT';
+      const mult = getTradeLeverage(originalTrade);
+      const qtyOpen = getActiveTradeQuantity(originalTrade);
+      const remainingFee = getRemainingTradeFee(originalTrade);
+
+      return {
+        ...originalTrade,
+        ticker: originalTrade.moeda,
+        ativo: originalTrade.moeda,
+        cotacaoCompra: originalTrade.preco_compra,
+        buyPrice: originalTrade.preco_compra,
+        quantity: originalTrade.quantidade,
+        quantidadeRestante: qtyOpen,
+        direcao: (isShort ? 'SHORT' : 'LONG') as 'LONG' | 'SHORT',
+        cotacao: currentPrice,
+        taxa: remainingFee,
+        alavancagem: mult,
+        status: 'ABERTO',
+        targets: [
+          originalTrade.alvo_1,
+          originalTrade.alvo_2,
+          originalTrade.alvo_3,
+          originalTrade.alvo_4,
+          originalTrade.alvo_5,
+          originalTrade.alvo_6,
+        ],
+        notas: originalTrade.notas,
+        originalTrade,
+      };
+    },
+    [coinPrices]
+  );
+
+  const openExitModalForTrade = React.useCallback(
+    (
+      originalTrade: Trade,
+      options?: {
+        cotacaoSaida?: string;
+        tipoSaida?: 'TOTAL' | 'PARCIAL';
+        quantidadeSaida?: string | number;
+        hitTargetIndex?: number | null;
+        fromQueue?: boolean;
+        alertReason?: string;
+      }
+    ) => {
+      const modalTrade = buildExitModalTrade(originalTrade);
+      const qtyOpen = modalTrade.quantidadeRestante;
+      setModalEncerramento({
+        isOpen: true,
+        trade: modalTrade,
+        cotacaoSaida: options?.cotacaoSaida ?? '',
+        dataSaida: getLocalDateTimeInputValue(),
+        tipoSaida: options?.tipoSaida ?? 'TOTAL',
+        quantidadeSaida: options?.quantidadeSaida ?? qtyOpen,
+        hitTargetIndex: options?.hitTargetIndex ?? null,
+        stopMode: 'KEEP',
+        customStopLoss: originalTrade.stop_loss ? String(originalTrade.stop_loss) : '',
+        rebalanceTargets: true,
+        fromQueue: Boolean(options?.fromQueue),
+        alertReason: options?.alertReason,
+        activeTab: 'SAIDA',
+        diary: parseTradeDiaryFields(originalTrade.notas),
+      });
+    },
+    [buildExitModalTrade]
+  );
+
+  const lastOpenedQueueKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingExitQueue || pendingExitQueue.length === 0) {
+      lastOpenedQueueKeyRef.current = null;
+      return;
+    }
+
+    const head = pendingExitQueue[0];
+    const queueKey = `${head.alertId || head.tradeId}-${pendingExitQueue.length}`;
+    if (lastOpenedQueueKeyRef.current === queueKey) return;
+
+    const targetTrade = trades.find((t) => t.id === head.tradeId && t.status === 'Aberto');
+    if (!targetTrade) {
+      onAdvanceExitQueue?.();
+      return;
+    }
+
+    lastOpenedQueueKeyRef.current = queueKey;
+    const qtyOpen = getActiveTradeQuantity(targetTrade);
+    const closePcts = parseTradeTargetClosePercents(targetTrade.notas);
+    const hitIdx = head.triggerType === 'target' && head.targetLevel ? head.targetLevel - 1 : null;
+    const plannedPct = hitIdx !== null ? closePcts[hitIdx] : null;
+    const shouldSuggestPartial =
+      head.triggerType === 'target' &&
+      !head.isTerminalTarget &&
+      ((plannedPct !== null && plannedPct > 0 && plannedPct < 100) ||
+        Boolean(targetTrade.alvo_2 || targetTrade.alvo_3 || targetTrade.alvo_4 || targetTrade.alvo_5 || targetTrade.alvo_6));
+
+    const suggestedQty =
+      shouldSuggestPartial && plannedPct !== null && plannedPct > 0
+        ? Number(Math.min(qtyOpen, qtyOpen * (plannedPct / 100)).toFixed(6))
+        : shouldSuggestPartial
+          ? Number((qtyOpen * 0.5).toFixed(6))
+          : qtyOpen;
+
+    const alertReason =
+      head.triggerType === 'stop_loss'
+        ? `Stop Loss acionado em $${formatSmart(head.triggerPrice || targetTrade.stop_loss || 0)}`
+        : head.isTerminalTarget
+          ? `Alvo Final (${head.targetLevel ? `Alvo ${head.targetLevel}` : 'Alvo'}) atingido em $${formatSmart(head.triggerPrice || 0)}`
+          : `Alvo ${head.targetLevel || 1} atingido em $${formatSmart(head.triggerPrice || 0)}`;
+
+    openExitModalForTrade(targetTrade, {
+      cotacaoSaida: head.triggerPrice ? String(head.triggerPrice) : '',
+      tipoSaida: shouldSuggestPartial ? 'PARCIAL' : 'TOTAL',
+      quantidadeSaida: suggestedQty,
+      hitTargetIndex: hitIdx,
+      fromQueue: true,
+      alertReason,
+    });
+  }, [pendingExitQueue, trades, openExitModalForTrade, onAdvanceExitQueue]);
 
   // Modal Detalhes (Raio-X) State
   const [modalDetalhes, setModalDetalhes] = useState<{
@@ -447,21 +730,37 @@ export default function TradeDeskView({
     setAtivoSimulador(ativo);
   };
 
-  // Calcula o PNL em tempo real no modal
+  // Calcula o PNL em tempo real no modal (considerando alavancagem e taxa proporcional)
   let pnlPreview = 0;
   let isWin = false;
 
   if (modalEncerramento.trade && modalEncerramento.cotacaoSaida && modalEncerramento.quantidadeSaida) {
     const entrada = parseFloat(modalEncerramento.trade.cotacaoCompra) || 0;
     const saida = parseFloat(modalEncerramento.cotacaoSaida) || 0;
-    const qtdSaindo = parseFloat(modalEncerramento.quantidadeSaida.toString()) || 0;
-    
+    const totalDisponivel =
+      parseFloat((modalEncerramento.trade.quantidadeRestante ?? modalEncerramento.trade.quantidade ?? 0).toString()) || 0;
+    const qtdSaindo =
+      modalEncerramento.tipoSaida === 'TOTAL'
+        ? totalDisponivel
+        : Math.min(totalDisponivel, parseFloat(modalEncerramento.quantidadeSaida.toString()) || 0);
+    const mult = getTradeLeverage(modalEncerramento.trade);
+    const origForFee = modalEncerramento.trade.originalTrade;
+    const taxaRestante = origForFee
+      ? getRemainingTradeFee(origForFee)
+      : parseFloat((modalEncerramento.trade.taxa || 0).toString()) || 0;
+    const taxaProporcional =
+      modalEncerramento.tipoSaida === 'TOTAL'
+        ? taxaRestante
+        : totalDisponivel > 0
+          ? taxaRestante * Math.min(1, qtdSaindo / totalDisponivel)
+          : taxaRestante;
+
     if (modalEncerramento.trade.direcao === 'LONG') {
-      pnlPreview = (saida - entrada) * qtdSaindo;
+      pnlPreview = (saida - entrada) * qtdSaindo * mult - taxaProporcional;
     } else { // SHORT
-      pnlPreview = (entrada - saida) * qtdSaindo;
+      pnlPreview = (entrada - saida) * qtdSaindo * mult - taxaProporcional;
     }
-    
+
     isWin = pnlPreview > 0;
   }
 
@@ -547,15 +846,227 @@ export default function TradeDeskView({
     setShowAddForm(false);
   };
 
-  // Filtered trades list output
-  const filteredTrades = trades.filter(t => {
+  // Scoped trades (before status filter) for accurate status counters
+  const scopedTradesForCounts = trades.filter(t => {
     const matchesTicker = t.moeda.toLowerCase().includes(tickerFilter.toLowerCase());
-    const matchesStatus = statusFilter === 'Todos' ? true : t.status === statusFilter;
-    const matchesConta = filtroConta === 'Todas'
-      ? true
-      : (t.conta_corretora_nome === filtroConta || t.exchange === filtroConta);
-    return matchesTicker && matchesStatus && matchesConta;
+    const instKey = (t.exchange || 'Outra').trim().toLowerCase();
+    const matchesExchange =
+      exchangeFilter === 'Todos' || instKey === exchangeFilter.trim().toLowerCase();
+    const resolvedAcc = resolveRecordAccount(t, institutions);
+    const matchesAccount =
+      accountFilter === 'Todos' || `${instKey}:::${resolvedAcc.key}` === accountFilter;
+    return matchesTicker && matchesExchange && matchesAccount;
   });
+
+  const countAberto = scopedTradesForCounts.filter(t => t.status === 'Aberto').length;
+  const countGanho = scopedTradesForCounts.filter(t => t.status === 'Fechado_Gain').length;
+  const countPerda = scopedTradesForCounts.filter(t => t.status === 'Fechado_Loss').length;
+  const countFechado = scopedTradesForCounts.filter(t => t.status !== 'Aberto').length;
+
+  // Filtered trades list output
+  const filteredTrades = scopedTradesForCounts.filter(t =>
+    statusFilter === 'Todos' ? true : t.status === statusFilter
+  );
+
+  const currentPriceMap = React.useMemo(() => {
+    const map = new Map<string, number>();
+    coinPrices.forEach((c) => {
+      map.set(c.moeda.toUpperCase(), c.current_price);
+    });
+    return map;
+  }, [coinPrices]);
+
+  const getTradePnl = React.useCallback((t: Trade) => {
+    if (t.status !== 'Aberto') return t.pnl_realizado;
+    const livePrice = currentPriceMap.get(t.moeda.toUpperCase());
+    const currentPrice = livePrice !== undefined ? livePrice : t.preco_compra;
+    const mult = getTradeLeverage(t);
+    const isShort = t.tipo_operacao?.toUpperCase() === 'SHORT';
+    const qtyOpen = getActiveTradeQuantity(t);
+    const remainingFee = getRemainingTradeFee(t);
+    return isShort
+      ? (t.preco_compra - currentPrice) * qtyOpen * mult - remainingFee
+      : (currentPrice - t.preco_compra) * qtyOpen * mult - remainingFee;
+  }, [currentPriceMap]);
+
+  const handleSort = (field: 'data' | 'local' | 'ativo' | 'tipo' | 'resultado') => {
+    if (sortField === field) {
+      setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection(field === 'data' || field === 'resultado' ? 'desc' : 'asc');
+    }
+  };
+
+  const renderSortHeader = (
+    label: string,
+    field: 'data' | 'local' | 'ativo' | 'tipo' | 'resultado',
+    px = 'px-2'
+  ) => {
+    const isActive = sortField === field;
+    return (
+      <th
+        key={field}
+        className={`${px} py-2 text-[11px] font-normal uppercase tracking-wider text-center whitespace-nowrap group/th`}
+      >
+        <button
+          type="button"
+          onClick={() => handleSort(field)}
+          title={`Ordenar por ${label} (${isActive ? (sortDirection === 'asc' ? 'crescente' : 'decrescente') : 'clique para ordenar'})`}
+          className={`inline-flex items-center justify-center gap-1 cursor-pointer select-none uppercase tracking-wider font-normal transition-colors ${
+            isActive
+              ? 'text-[var(--text-main)] font-medium'
+              : 'text-[var(--text-subtle)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          <span>{label}</span>
+          {isActive ? (
+            sortDirection === 'asc' ? (
+              <ArrowUp className="w-3 h-3 text-blue-500 stroke-[2]" />
+            ) : (
+              <ArrowDown className="w-3 h-3 text-blue-500 stroke-[2]" />
+            )
+          ) : (
+            <ArrowUpDown className="w-3 h-3 opacity-35 group-hover/th:opacity-85 transition-opacity" />
+          )}
+        </button>
+      </th>
+    );
+  };
+
+  const sortedTrades = React.useMemo(() => {
+    const list = [...filteredTrades];
+    const dirFactor = sortDirection === 'asc' ? 1 : -1;
+
+    list.sort((a, b) => {
+      const timeA = new Date(a.data_hora).getTime() || 0;
+      const timeB = new Date(b.data_hora).getTime() || 0;
+
+      if (sortField === 'data') {
+        if (timeA !== timeB) return (timeA - timeB) * dirFactor;
+        return (a.moeda || '').localeCompare(b.moeda || '');
+      }
+
+      if (sortField === 'local') {
+        const accA = formatShortAccountLabel(resolveRecordAccount(a, institutions).nome);
+        const accB = formatShortAccountLabel(resolveRecordAccount(b, institutions).nome);
+        const localA = `${(a.exchange || '').trim()} ${accA}`;
+        const localB = `${(b.exchange || '').trim()} ${accB}`;
+        const cmp = localA.localeCompare(localB, 'pt-BR', { sensitivity: 'base' });
+        if (cmp !== 0) return cmp * dirFactor;
+        return timeB - timeA;
+      }
+
+      if (sortField === 'ativo') {
+        const cmp = (a.moeda || '').trim().localeCompare((b.moeda || '').trim(), undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        });
+        if (cmp !== 0) return cmp * dirFactor;
+        return timeB - timeA;
+      }
+
+      if (sortField === 'resultado') {
+        const pnlA = getTradePnl(a);
+        const pnlB = getTradePnl(b);
+        if (pnlA !== pnlB) return (pnlA - pnlB) * dirFactor;
+        return timeB - timeA;
+      }
+
+      // 'tipo': agrupa por direção (LONG / SHORT) e alavancagem
+      const dirA = a.tipo_operacao?.toUpperCase() === 'SHORT' ? 'SHORT' : 'LONG';
+      const dirB = b.tipo_operacao?.toUpperCase() === 'SHORT' ? 'SHORT' : 'LONG';
+      if (dirA !== dirB) {
+        return dirA.localeCompare(dirB) * dirFactor;
+      }
+      const levA = getTradeLeverage(a);
+      const levB = getTradeLeverage(b);
+      if (levA !== levB) {
+        return (levA - levB) * dirFactor;
+      }
+      return timeB - timeA;
+    });
+
+    return list;
+  }, [filteredTrades, sortField, sortDirection, institutions, getTradePnl]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedTrades.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedTrades = sortedTrades.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const [selectedTradeIds, setSelectedTradeIds] = useState<Set<string>>(new Set());
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    ids: string[];
+    title: string;
+    subtitle: string;
+    message: string;
+  } | null>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const allPageSelected =
+    paginatedTrades.length > 0 && paginatedTrades.every((t) => selectedTradeIds.has(t.id));
+  const somePageSelected =
+    paginatedTrades.some((t) => selectedTradeIds.has(t.id)) && !allPageSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = somePageSelected;
+    }
+  }, [somePageSelected]);
+
+  useEffect(() => {
+    const visibleIds = new Set(sortedTrades.map((t) => t.id));
+    setSelectedTradeIds((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (visibleIds.has(id)) next.add(id);
+        else changed = true;
+      });
+      return changed ? next : prev;
+    });
+  }, [sortedTrades]);
+
+  const toggleTradeSelect = (id: string) => {
+    setSelectedTradeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllPageTrades = () => {
+    setSelectedTradeIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        paginatedTrades.forEach((t) => next.delete(t.id));
+      } else {
+        paginatedTrades.forEach((t) => next.add(t.id));
+      }
+      return next;
+    });
+  };
+
+  const executeDeleteIds = (ids: string[]) => {
+    const idSet = new Set(ids);
+    if (idSet.size === 0) {
+      setDeleteConfirm(null);
+      return;
+    }
+    if (idSet.size === 1) {
+      onDeleteTrade(ids[0]);
+    } else {
+      setTrades((prev) => prev.filter((t) => !idSet.has(t.id)));
+      showNotification(`${idSet.size} trades removidos do diário.`, 'info');
+    }
+    setSelectedTradeIds((prev) => {
+      const next = new Set(prev);
+      idSet.forEach((id) => next.delete(id));
+      return next;
+    });
+    setDeleteConfirm(null);
+  };
 
   // Efeito para manter a simulação desativada por padrão ou quando não há simulação baseada em sliders
   useEffect(() => {
@@ -563,374 +1074,522 @@ export default function TradeDeskView({
     setIsSimulating(false);
   }, [setSimulatedActivePnL, setIsSimulating]);
 
-  // Export current filtered trades to CSV
-  const handleExportCSV = () => {
-    if (filteredTrades.length === 0) {
-      showNotification('Não há dados filtrados para exportar.', 'error');
-      return;
-    }
-
-    const headers = [
-      'Data/Hora',
-      'Moeda/Ativo',
-      'Custódia/Exchange',
-      'Tipo de Operação',
-      'Preço de Entrada',
-      'Quantidade',
-      'Taxa Corretora (USD)',
-      'Stop Loss',
-      'Alvo 1',
-      'Alvo 2',
-      'Alvo 3',
-      'Alvo 4',
-      'Alvo 5',
-      'Alvo 6',
-      'Status',
-      'PnL Realizado (USD)',
-      'Notas'
-    ];
-
-    const rows = filteredTrades.map(trade => {
-      const coinPriceObj = coinPrices.find(c => c.moeda.toUpperCase() === trade.moeda.toUpperCase());
-      const livePrice = coinPriceObj ? coinPriceObj.current_price : trade.preco_compra;
-      const currentPrice = livePrice;
-
-      const isAberto = trade.status === 'Aberto';
-      let pnlValue = 0;
-      if (isAberto) {
-        const originalCost = (trade.preco_compra * trade.quantidade) + trade.taxa_corretora_usd;
-        const currentVal = currentPrice * trade.quantidade;
-        pnlValue = currentVal - originalCost;
-      } else {
-        pnlValue = trade.pnl_realizado;
-      }
-
-      const escapeCSV = (val: string | null | undefined) => {
-        if (val === null || val === undefined) return '';
-        const s = String(val).replace(/"/g, '""');
-        if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes(';')) {
-          return `"${s}"`;
-        }
-        return s;
-      };
-
-      return [
-        escapeCSV(trade.data_hora),
-        escapeCSV(trade.moeda),
-        escapeCSV(trade.exchange),
-        escapeCSV(trade.tipo_operacao || 'Long'),
-        trade.preco_compra,
-        trade.quantidade,
-        trade.taxa_corretora_usd,
-        trade.stop_loss || '',
-        trade.alvo_1 || '',
-        trade.alvo_2 || '',
-        trade.alvo_3 || '',
-        trade.alvo_4 || '',
-        trade.alvo_5 || '',
-        trade.alvo_6 || '',
-        escapeCSV(trade.status),
-        Number(pnlValue.toFixed(4)),
-        escapeCSV(trade.notas || '')
-      ].join(',');
-    });
-
-    const csvContent = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `trade_desk_export_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    
-    showNotification(`Exportação de ${filteredTrades.length} registros concluída com sucesso!`, 'success');
-  };
-
   return (
-    <div className="space-y-6 font-mono text-zinc-300 select-none">
+    <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 font-sans text-[var(--text-main)] select-none">
       
-      {/* Upper header action desk bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-        <div>
-          <h2 className="text-sm font-bold text-zinc-100 uppercase tracking-widest flex items-center gap-2">
-            <span className="w-2 h-2 rounded bg-green-500 animate-pulse"></span>
-            Mesa de Operações (Trade Desk)
-          </h2>
-          <p className="text-[10px] text-zinc-550 uppercase mt-0.5 font-semibold">Terminais de monitoramento em tempo real e ordem expressa</p>
-        </div>
-
-        {/* Action Panel and CSV Uploaders */}
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={onLaunchTradeClick}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500 hover:bg-green-400 text-black font-extrabold rounded text-[10px] transition-all cursor-pointer shadow"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[3px]" />
-            LANÇAR TRADE
-          </button>
-
-          <button
-            onClick={() => setIsCsvImportOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 hover:bg-green-500/15 border border-green-500/20 text-green-400 font-bold rounded text-[10px] transition-all cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            IMPORTAR CSV
-          </button>
-
-          <button
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3 py-1.5 border border-zinc-750 hover:border-zinc-600 bg-zinc-900/40 hover:bg-zinc-800 text-zinc-300 hover:text-white font-bold rounded text-[10px] transition-all cursor-pointer shadow"
-            title="Exportar dados filtrados da mesa de operações para arquivo CSV"
-          >
-            <Download className="w-3.5 h-3.5 text-zinc-400" />
-            EXPORTAR CSV
-          </button>
-
-          <button
-            onClick={downloadCsvTemplate}
-            className="flex items-center gap-1.5 px-3 py-1.5 border border-zinc-800 hover:border-zinc-750 text-zinc-400 hover:text-white rounded text-[10px] transition-all cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-zinc-500" />
-            OBTER TEMPLATE
-          </button>
-
-          {onNavigateToBrokerConnections && (
-            <button
-              onClick={onNavigateToBrokerConnections}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-zinc-500 text-zinc-300 hover:text-white font-bold rounded text-[10px] transition-all cursor-pointer shadow"
-              title="Gerenciar conexões de API com corretoras"
-            >
-              <Link2 className="w-3.5 h-3.5 text-green-400" />
-              CONEXÕES API ({brokerAccounts.length})
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Display do Saldo da Banca */}
-      <div className="flex justify-between items-center bg-zinc-900 border border-zinc-800 px-4 py-2.5 rounded-xl shadow-sm">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">🏦</span>
-          <div className="flex flex-col">
-            <span className="text-[10px] text-zinc-550 uppercase font-bold tracking-wider leading-none">
-              Saldo da Conta (Bankroll Global)
-            </span>
-            <span className="text-[9px] text-zinc-500 uppercase mt-0.5 font-semibold">Impacto cumulativo de suas operações finalizadas</span>
+      {/* ─── CARD ÚNICO COMPACTO: TÍTULO + KPIs + AÇÃO ─── */}
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 transition-colors">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+          {/* Título + Espaço equivalente (Desktop) / Ação (Mobile) */}
+          <div className="flex items-center justify-between lg:justify-start gap-2 shrink-0">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
+              TRADES
+            </h2>
+            <div className="hidden lg:block w-[124px] shrink-0" aria-hidden="true" />
+            <div className="lg:hidden">
+              <button
+                onClick={onLaunchTradeClick}
+                className="btn-primary !py-1 !px-2.5 text-[11px] whitespace-nowrap"
+              >
+                <Plus className="w-3 h-3 stroke-[2.5]" />
+                <span>Novo Trade</span>
+              </button>
+            </div>
           </div>
-        </div>
-        <span className="text-lg font-mono font-bold text-zinc-100">
-          $ {saldoBanca.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-        </span>
-      </div>
 
-      {/* ─── DASHBOARD DE ESTATÍSTICAS ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Card 1: Win Rate */}
-        <div className="bg-[#0c0c0e]/80 border border-zinc-800 p-4 rounded-xl flex flex-col justify-between shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">Win Rate</span>
-            <span className="text-lg">🎯</span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className={`text-2xl font-mono font-bold ${winRate >= 50 ? 'text-green-400' : 'text-red-400'}`}>
-              {winRate.toFixed(1)}%
-            </span>
-            <span className="text-xs text-zinc-500 font-mono">
-              ({totalWins}/{totalFechados})
-            </span>
-          </div>
-        </div>
-
-        {/* Card 2: PNL Total */}
-        <div className="bg-[#0c0c0e]/80 border border-zinc-800 p-4 rounded-xl flex flex-col justify-between shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">PNL Total</span>
-            <span className="text-lg">💰</span>
-          </div>
-          <span className={`text-2xl font-mono font-bold ${pnlTotal >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-            {pnlTotal >= 0 ? '+' : '-'}$ {Math.abs(pnlTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-        </div>
-
-        {/* Card 3: Profit Factor */}
-        <div className="bg-[#0c0c0e]/80 border border-zinc-800 p-4 rounded-xl flex flex-col justify-between shadow-sm relative group cursor-help">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">Profit Factor</span>
-            <span className="text-lg">⚖️</span>
-          </div>
-          <span className={`text-2xl font-mono font-bold ${profitFactor >= 1.5 ? 'text-green-400' : profitFactor >= 1 ? 'text-amber-400' : 'text-red-400'}`}>
-            {profitFactor.toFixed(2)}x
-          </span>
-          
-          {/* Tooltip explicativo (aparece no hover) */}
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 p-2 bg-zinc-800 border border-zinc-700 rounded text-[10px] text-zinc-300 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 shadow-xl">
-            Média de Ganhos dividida pela Média de Perdas. Acima de 1.5x é excelente.
-          </div>
-        </div>
-
-        {/* Card 4: Melhor Ativo */}
-        <div className="bg-[#0c0c0e]/80 border border-zinc-800 p-4 rounded-xl flex flex-col justify-between shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">Melhor Ativo</span>
-            <span className="text-lg">🏆</span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-violet-400">
-              {melhorAtivo}
-            </span>
-            {melhorAtivo !== '—' && (
-              <span className="text-xs text-green-400 font-mono">
-                +$ {pnlPorAtivo[melhorAtivo]?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {/* 5 Indicadores Compactos */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 flex-1 items-center gap-y-2 sm:gap-y-0 sm:divide-x divide-[var(--border-color)] lg:border-x lg:border-[var(--border-color)] lg:px-1 border-t border-[var(--border-color)] pt-2 lg:border-t-0 lg:pt-0">
+            {/* 1. Saldo da Banca */}
+            <div className="col-span-2 sm:col-span-1 sm:px-2.5 flex flex-col justify-center">
+              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+                Banca
               </span>
-            )}
+              {isEditingSaldo ? (
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">$</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={tempSaldo}
+                    onChange={(e) => setTempSaldo(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveSaldo();
+                      if (e.key === 'Escape') setIsEditingSaldo(false);
+                    }}
+                    autoFocus
+                    className="w-20 px-1.5 py-0.5 text-xs bg-[var(--bg-main)] border border-blue-500 rounded text-[var(--text-main)] font-mono focus:outline-none"
+                    placeholder="0.00"
+                  />
+                  <button
+                    onClick={handleSaveSaldo}
+                    className="p-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
+                    title="Salvar novo saldo"
+                  >
+                    <Check className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => setIsEditingSaldo(false)}
+                    className="p-0.5 rounded bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-muted)] transition-colors cursor-pointer"
+                    title="Cancelar"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="flex items-center gap-1 group cursor-pointer"
+                  onClick={() => {
+                    setTempSaldo(saldoBanca.toString());
+                    setIsEditingSaldo(true);
+                  }}
+                  title="Clique para editar o capital da sua banca"
+                >
+                  <span className="text-[13px] font-semibold tracking-tight tabular-nums text-[var(--text-main)] group-hover:text-blue-400 transition-colors leading-tight">
+                    ${saldoBanca.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  <Pencil className="w-2.5 h-2.5 text-[var(--text-subtle)] opacity-70 group-hover:opacity-100 group-hover:text-blue-400 transition-colors shrink-0" />
+                </div>
+              )}
+            </div>
+
+            {/* 2. Taxa Acerto */}
+            <div className="sm:px-2.5 flex flex-col justify-center">
+              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+                Acerto
+              </span>
+              <div className="flex items-baseline gap-1 leading-tight">
+                <span className="text-[13px] font-medium tracking-tight tabular-nums text-[var(--text-main)]">
+                  {winRate.toFixed(1)}%
+                </span>
+                <span className="text-[10px] text-[var(--text-subtle)] tabular-nums font-normal">
+                  ({totalWins}/{totalFechados})
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Resultado */}
+            <div className="sm:px-2.5 flex flex-col justify-center">
+              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+                Resultado
+              </span>
+              <span className={`text-[13px] font-semibold tracking-tight tabular-nums leading-tight ${pnlTotal >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                {pnlTotal >= 0 ? '+' : '-'}${Math.abs(pnlTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+
+            {/* 4. Profit Factor */}
+            <div className="sm:px-2.5 flex flex-col justify-center" title="Profit Factor">
+              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+                PF
+              </span>
+              <span className="text-[13px] font-medium tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
+                {profitFactor.toFixed(2)}x
+              </span>
+            </div>
+
+            {/* 5. Top Ativo */}
+            <div className="sm:px-2.5 flex flex-col justify-center">
+              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+                Top
+              </span>
+              <div className="flex items-baseline gap-1 leading-tight truncate">
+                <span className="text-[13px] font-medium tracking-tight tabular-nums text-[var(--text-main)]">
+                  {melhorAtivo}
+                </span>
+                {melhorAtivo !== '—' && (
+                  <span className="text-[10px] text-[var(--text-muted)] tabular-nums font-normal truncate">
+                    ${pnlPorAtivo[melhorAtivo]?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Ação Desktop */}
+          <div className="hidden lg:flex items-center shrink-0">
+            <button
+              onClick={onLaunchTradeClick}
+              className="btn-primary !py-1.5 !px-3 text-xs whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Novo Trade</span>
+            </button>
           </div>
         </div>
-
       </div>
 
-
-
-      {/* 1. Tabela "Ativos e Metas" (100% de largura) */}
-      <div className="w-full bg-[#0c0c0e]/80 border border-zinc-800 rounded-lg p-5">
+      {/* 1. Tabela "Operações" */}
+      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
         
         {/* Table Header Filter tools */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-zinc-900">
-          <div className="space-y-1">
-            <h3 className="text-xs font-bold text-zinc-200 uppercase tracking-widest">Ativos e Metas</h3>
-            <p className="text-[9px] text-zinc-500">Monitorando {filteredTrades.length} ativos</p>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-3 pb-2.5 border-b border-[var(--border-color)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-normal">
+            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              {filteredTrades.length} {filteredTrades.length === 1 ? 'posição' : 'posições'}
+            </span>
+            <span className="text-[var(--border-color)] hidden sm:inline">·</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1">
+                <span className="font-mono text-xs font-semibold text-blue-500 tabular-nums">{countAberto}</span>
+                <span className="text-[11px] text-[var(--text-muted)]">Aberto</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="font-mono text-xs font-semibold text-emerald-500 tabular-nums">{countGanho}</span>
+                <span className="text-[11px] text-[var(--text-muted)]">Ganho</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="font-mono text-xs font-semibold text-rose-500 tabular-nums">{countPerda}</span>
+                <span className="text-[11px] text-[var(--text-muted)]">Perda</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="font-mono text-xs font-semibold text-slate-400 tabular-nums">{countFechado}</span>
+                <span className="text-[11px] text-[var(--text-muted)]">Fechado</span>
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div className="relative shrink-0">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-zinc-500" />
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[var(--text-subtle)]" />
               <input
                 type="text"
-                placeholder="Ativo (ex BTC)"
+                placeholder="Buscar ativo..."
                 value={tickerFilter}
                 onChange={(e) => setTickerFilter(e.target.value)}
-                className="pl-8 pr-2.5 py-1 w-[125px] bg-zinc-950 border border-zinc-850 text-[10px] font-mono rounded text-zinc-200 focus:outline-none focus:border-green-500"
+                className="pl-8 pr-2.5 py-1 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 transition-colors font-normal"
               />
             </div>
 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="bg-[#09090b] border border-zinc-850 text-[10px] font-mono rounded p-1 text-zinc-300 focus:outline-none focus:border-green-500 cursor-pointer"
+              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md py-1 px-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
-              <option value="Todos">Filtro: Todos</option>
-              <option value="Aberto">Posição: Aberto</option>
-              <option value="Fechado_Gain">Sucesso: Gain</option>
-              <option value="Fechado_Loss">Fracasso: Loss</option>
+              <option value="Todos">Todos Status</option>
+              <option value="Aberto">Abertos</option>
+              <option value="Fechado_Gain">Ganhos</option>
+              <option value="Fechado_Loss">Perdas</option>
             </select>
 
-            {brokerAccounts && brokerAccounts.length > 0 && (
-              <select
-                value={filtroConta}
-                onChange={(e) => setFiltroConta(e.target.value)}
-                className="bg-[#09090b] border border-zinc-850 text-[10px] font-mono rounded p-1 text-zinc-300 focus:outline-none focus:border-green-500 cursor-pointer max-w-[140px] truncate"
-                title="Filtrar por conta específica da corretora"
-              >
-                <option value="Todas">Conta: Todas</option>
-                {brokerAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.nome_conta}>
-                    {acc.broker}: {acc.nome_conta}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <button 
-              onClick={() => {
-                if (onResetAllData) {
-                  onResetAllData();
-                } else {
-                  setTrades([]);
-                  if (typeof window !== 'undefined') {
-                    localStorage.removeItem('@kryp-terminal:trades');
-                  }
-                  showNotification('Trades zerados com sucesso!', 'info');
-                }
+            <select
+              value={exchangeFilter}
+              onChange={(e) => {
+                setExchangeFilter(e.target.value);
+                setAccountFilter('Todos');
               }}
-              className="text-[10px] bg-red-500/10 text-red-500 border border-red-500/30 px-2 py-1 rounded hover:bg-red-500/20 transition-colors ml-2 cursor-pointer font-bold"
-              title="Apaga os dados e zera o terminal para iniciar lançamentos reais"
+              aria-label="Filtrar por instituição"
+              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md py-1 px-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
-              Zerar Dados
-            </button>
+              <option value="Todos">Todas Corretoras</option>
+              {availableExchanges.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={accountFilter}
+              onChange={(e) => setAccountFilter(e.target.value)}
+              aria-label="Filtrar por conta"
+              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md py-1 px-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal max-w-[190px]"
+            >
+              <option value="Todos">Todas Contas</option>
+              {availableAccounts.map((acc) => (
+                <option key={acc.filterKey} value={acc.filterKey}>
+                  {acc.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
-        {/* Legend of Colors */}
-        <div className="flex items-center gap-4 mb-3">
-          <div className="flex items-center gap-1">
-            <span className="status-triangle" style={{ color: '#71717a' }}>▲</span>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase">LONG</span>
+        {/* Barra contextual de seleção múltipla */}
+        {selectedTradeIds.size > 0 && (
+          <div className="mb-3 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-[var(--text-main)] tabular-nums">
+              <strong>{selectedTradeIds.size}</strong>{' '}
+              {selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedTradeIds(new Set())}
+                className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+              >
+                Limpar seleção
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDeleteConfirm({
+                    ids: Array.from(selectedTradeIds),
+                    title: 'Excluir Selecionados',
+                    subtitle: `${selectedTradeIds.size} ${selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}`,
+                    message: `Tem certeza de que deseja remover ${selectedTradeIds.size} ${selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}? Esta ação não pode ser desfeita.`,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Excluir selecionados ({selectedTradeIds.size})</span>
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            <span className="status-triangle" style={{ color: '#71717a' }}>▼</span>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase">SHORT</span>
-          </div>
-          <div className="w-px h-3 bg-zinc-800 mx-1" />
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase">OPEN</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-green-600"></span>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase">WIN</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600"></span>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase">LOSS</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#71717a]"></span>
-            <span className="text-[10px] font-semibold text-zinc-400 uppercase">CLOSE</span>
-          </div>
+        )}
+
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden space-y-2.5 mb-3">
+          {paginatedTrades.length > 0 ? (
+            paginatedTrades.map((originalTrade, index) => {
+              const coinPriceObj = coinPrices.find(c => c.moeda.toUpperCase() === originalTrade.moeda.toUpperCase());
+              const currentPrice = coinPriceObj ? coinPriceObj.current_price : originalTrade.preco_compra;
+              const isShort = originalTrade.tipo_operacao === 'Short';
+              const mult = getTradeLeverage(originalTrade);
+              const qty = getActiveTradeQuantity(originalTrade);
+              const isAbertoMobile = originalTrade.status === 'Aberto';
+              const displayQtyMobile = isAbertoMobile ? qty : originalTrade.quantidade;
+              const remainingFeeMobile = isAbertoMobile ? getRemainingTradeFee(originalTrade) : 0;
+              const margemUsd = originalTrade.preco_compra * displayQtyMobile;
+              const exposicaoUsd = margemUsd * mult;
+              const pnlVal = isAbertoMobile
+                ? (isShort
+                    ? (originalTrade.preco_compra - currentPrice) * qty * mult - remainingFeeMobile
+                    : (currentPrice - originalTrade.preco_compra) * qty * mult - remainingFeeMobile)
+                : originalTrade.pnl_realizado;
+              const isGain = pnlVal >= 0;
+              const isSelected = selectedTradeIds.has(originalTrade.id);
+              const mobileStatus =
+                originalTrade.status === 'Aberto'
+                  ? 'ABERTO'
+                  : originalTrade.status === 'Fechado_Gain'
+                    ? 'WIN'
+                    : originalTrade.status === 'Fechado_Loss'
+                      ? 'LOSS'
+                      : 'FECHADO';
+
+              return (
+                <div
+                  key={`mobile-${originalTrade.id || 'trade'}-${index}`}
+                  className={`bg-[var(--bg-surface)] border rounded-lg p-3 space-y-2.5 transition-colors ${
+                    isSelected ? 'border-blue-500/60 bg-blue-500/5' : 'border-[var(--border-color)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleTradeSelect(originalTrade.id)}
+                        aria-label={`Selecionar ${originalTrade.moeda}`}
+                        className="w-4 h-4 rounded border-[var(--border-color)] accent-blue-600 cursor-pointer shrink-0"
+                      />
+                      <CryptoTokenIcon ticker={originalTrade.moeda} size={20} />
+                      <span className="text-sm font-medium text-[var(--text-main)]">{originalTrade.moeda}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${
+                          isShort
+                            ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                            : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                        }`}
+                        title={`${isShort ? 'SHORT' : 'LONG'} · Alavancagem ${mult}x`}
+                      >
+                        {mult}X
+                      </span>
+                    </div>
+                    <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
+                      {formatDateDDMMAA(originalTrade.data_hora)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+                    <div>
+                      <span className="text-[10px] text-[var(--text-muted)] block">Entrada</span>
+                      <span className="text-[var(--text-main)]">${formatSmart(originalTrade.preco_compra)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[var(--text-muted)] block">
+                        {mult > 1 ? 'Exposição' : 'Total'}
+                      </span>
+                      <span className="font-bold text-[var(--text-main)]">
+                        ${exposicaoUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                      {mult > 1 && (
+                        <span className="text-[10px] text-[var(--text-muted)] block">
+                          Margem ${margemUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-[var(--text-muted)] block">Resultado</span>
+                      <span className={isGain ? 'text-emerald-500' : 'text-rose-500'}>
+                        {isGain ? '+' : '-'}${Math.abs(pnlVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <TradeTrackBar
+                      compra={originalTrade.preco_compra}
+                      cotacao={currentPrice}
+                      stopLoss={originalTrade.stop_loss || 0}
+                      targets={[
+                        originalTrade.alvo_1,
+                        originalTrade.alvo_2,
+                        originalTrade.alvo_3,
+                        originalTrade.alvo_4,
+                        originalTrade.alvo_5,
+                        originalTrade.alvo_6,
+                      ]}
+                      direcao={isShort ? 'SHORT' : 'LONG'}
+                      status={mobileStatus}
+                      pnl={pnlVal}
+                      quantidade={qty}
+                      alavancagem={mult}
+                      precoSaida={originalTrade.preco_saida}
+                      compact
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]/60">
+                    <span className="text-[11px] text-[var(--text-muted)] truncate">
+                      {originalTrade.exchange} • {formatShortAccountLabel(resolveRecordAccount(originalTrade, institutions).nome)}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {originalTrade.status === 'Aberto' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openExitModalForTrade(originalTrade)}
+                            className="px-3 min-h-[40px] rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-xs text-[var(--text-main)] cursor-pointer"
+                          >
+                            Saída
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModalDetalhes({
+                              isOpen: true,
+                              trade: {
+                                ...originalTrade,
+                                ticker: originalTrade.moeda,
+                                ativo: originalTrade.moeda,
+                                dataEntrada: originalTrade.data_hora,
+                                cotacaoCompra: originalTrade.preco_compra,
+                                compra: originalTrade.preco_compra,
+                                quantidade: originalTrade.quantidade,
+                                quantidadeRestante: qty,
+                                direcao: isShort ? 'SHORT' : 'LONG',
+                                stopLoss: originalTrade.stop_loss || 0,
+                                targets: [
+                                  originalTrade.alvo_1,
+                                  originalTrade.alvo_2,
+                                  originalTrade.alvo_3,
+                                  originalTrade.alvo_4,
+                                  originalTrade.alvo_5,
+                                  originalTrade.alvo_6,
+                                ],
+                                alavancagem: mult,
+                                pnl: pnlVal,
+                                status: 'ABERTO',
+                                originalTrade,
+                              },
+                              abaAtiva: parseTradeEntryHistory(originalTrade.notas).length > 1 ? 'EXECUCAO' : 'RESUMO',
+                            })}
+                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                            title="Detalhes / Entradas"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                        </>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => onEditTrade(originalTrade)}
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        title="Editar"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTradeIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(originalTrade.id);
+                            return next;
+                          });
+                          onDeleteTrade(originalTrade.id);
+                        }}
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                        title="Excluir"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="text-center py-8 border border-dashed border-[var(--border-color)] rounded-lg text-xs text-[var(--text-muted)]">
+              Nenhuma operação cadastrada
+            </div>
+          )}
         </div>
 
-        {/* Scrollable table container with maximum height [60vh] and vertical internal scroll */}
-        <div className="overflow-auto border border-zinc-900/65 rounded bg-[#09090b]/55" style={{ maxHeight: 'calc(100vh - 120px)' }}>
-          <table className="w-full text-left font-mono text-[11px] border-collapse relative">
-            <thead className="sticky top-0 z-10 bg-[#0a0a0a]">
+        {/* Scrollable table container (Desktop) */}
+        <div className="hidden md:block overflow-auto border border-[var(--border-color)]/80 rounded-lg bg-[var(--bg-surface)]" style={{ maxHeight: 'calc(100vh - 180px)' }}>
+          <table className="w-full text-left font-sans tabular-nums text-[11px] border-collapse relative">
+            <thead className="sticky top-0 z-10 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-color)]/80">
               <tr>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left col-data bg-[#0a0a0a]">DATA</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left col-ticker bg-[#0a0a0a]">TICKER</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left col-compra bg-[#0a0a0a]">COMPRA</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left col-qtd bg-[#0a0a0a]">VALOR TOTAL</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left col-pnl bg-[#0a0a0a]">PNL</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left bg-[#0a0a0a]">STOP LOSS</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left min-w-[280px] col-track bg-[#0a0a0a]">TRACK</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left bg-[#0a0a0a]">ALVO FINAL</th>
-                <th className="px-2 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left bg-[#0a0a0a]">INSTITUIÇÃO</th>
-                <th className="px-4 py-3 text-xs font-medium text-zinc-400 uppercase tracking-wider text-left col-opcoes bg-[#0a0a0a]">OPÇÕES</th>
+                <th className="w-8 px-2 py-2 text-center whitespace-nowrap">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={toggleAllPageTrades}
+                    aria-label="Selecionar todas as operações da página"
+                    className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-blue-600 cursor-pointer align-middle"
+                  />
+                </th>
+                {renderSortHeader('Data', 'data', 'px-2.5')}
+                {renderSortHeader('Local', 'local', 'px-2')}
+                {renderSortHeader('Ativo', 'ativo', 'px-2')}
+                {renderSortHeader('Tipo', 'tipo', 'px-1.5')}
+                <th className="px-2 py-2 text-[11px] font-normal uppercase tracking-wider text-[var(--text-subtle)] text-center whitespace-nowrap">Entrada / Cotação</th>
+                <th className="px-2 py-2 text-[11px] font-normal uppercase tracking-wider text-[var(--text-subtle)] text-center whitespace-nowrap">Exposição</th>
+                {renderSortHeader('Resultado', 'resultado', 'px-2')}
+                <th className="px-2.5 py-2 text-[11px] font-normal uppercase tracking-wider text-[var(--text-subtle)] text-center min-w-[215px] whitespace-nowrap">Stop · Track · Alvo</th>
+                <th className="px-2 py-2 text-[11px] font-normal uppercase tracking-wider text-[var(--text-subtle)] text-center whitespace-nowrap">Ações</th>
               </tr>
             </thead>
-              <tbody className="divide-y divide-zinc-900">
-                {filteredTrades.length > 0 ? (
-                  filteredTrades.map((originalTrade, index) => {
+              <tbody className="divide-y divide-[var(--border-color)]">
+                {paginatedTrades.length > 0 ? (
+                  paginatedTrades.map((originalTrade, index) => {
                     const coinPriceObj = coinPrices.find(c => c.moeda.toUpperCase() === originalTrade.moeda.toUpperCase());
                     const livePrice = coinPriceObj ? coinPriceObj.current_price : originalTrade.preco_compra;
                     
                     const currentPrice = livePrice;
+                    const mult = getTradeLeverage(originalTrade);
+                    const isShortTrade = originalTrade.tipo_operacao?.toUpperCase() === 'SHORT';
+                    const qtyOpen = getActiveTradeQuantity(originalTrade);
 
                     const isAberto = originalTrade.status === 'Aberto';
+                    const remainingFee = isAberto ? getRemainingTradeFee(originalTrade) : 0;
+                    const displayQty = isAberto ? qtyOpen : originalTrade.quantidade;
                     
-                    // Live yield indicators
                     let estimatedPnlValue = 0;
 
                     if (isAberto) {
-                      const originalCost = (originalTrade.preco_compra * originalTrade.quantidade) + originalTrade.taxa_corretora_usd;
-                      const currentVal = currentPrice * originalTrade.quantidade;
-                      estimatedPnlValue = currentVal - originalCost;
+                      estimatedPnlValue = isShortTrade
+                        ? (originalTrade.preco_compra - currentPrice) * qtyOpen * mult - remainingFee
+                        : (currentPrice - originalTrade.preco_compra) * qtyOpen * mult - remainingFee;
                     } else {
                       estimatedPnlValue = originalTrade.pnl_realizado;
                     }
 
-                    // Map originalTrade properties to the user's expected mockTrade property names
+                    // Map originalTrade properties
                     const trade = {
                       id: originalTrade.id,
                       ticker: originalTrade.moeda,
@@ -939,13 +1598,11 @@ export default function TradeDeskView({
                       cotacaoCompra: originalTrade.preco_compra,
                       compra: originalTrade.preco_compra,
                       quantidade: originalTrade.quantidade,
-                      date: originalTrade.data_hora.includes('T')
-                        ? new Date(originalTrade.data_hora).toLocaleDateString('pt-BR')
-                        : originalTrade.data_hora,
+                      date: formatDateDDMMAA(originalTrade.data_hora),
                       institution: originalTrade.exchange,
                       instituicao: originalTrade.exchange,
                       buyPrice: originalTrade.preco_compra,
-                      quantity: originalTrade.quantidade,
+                      quantity: displayQty,
                       stopLoss: originalTrade.stop_loss || 0,
                       targets: [
                         originalTrade.alvo_1,
@@ -958,7 +1615,12 @@ export default function TradeDeskView({
                       alvo1: originalTrade.alvo_1 || 0,
                       alvo2: originalTrade.alvo_2 || 0,
                       alvo3: originalTrade.alvo_3 || 0,
+                      alvo4: originalTrade.alvo_4 || 0,
+                      alvo5: originalTrade.alvo_5 || 0,
+                      alvo6: originalTrade.alvo_6 || 0,
                       trackPosicao: originalTrade.trackPosicao,
+                      alavancagem: mult,
+                      precoSaida: originalTrade.preco_saida,
                       status: originalTrade.status === 'Aberto' 
                         ? 'ABERTO' 
                         : originalTrade.status === 'Fechado_Gain' 
@@ -968,203 +1630,230 @@ export default function TradeDeskView({
                             : 'FECHADO',
                       pnl: originalTrade.status === 'Aberto' ? estimatedPnlValue : originalTrade.pnl_realizado,
                       direcao: (originalTrade.tipo_operacao?.toUpperCase() === 'SHORT' ? 'SHORT' : 'LONG') as 'LONG' | 'SHORT',
-                      quantidadeRestante: originalTrade.quantidade_restante !== undefined ? originalTrade.quantidade_restante : originalTrade.quantidade,
+                      quantidadeRestante: qtyOpen,
                       cotacao: currentPrice,
-                      taxa: originalTrade.taxa_corretora_usd || 0
+                      taxa: remainingFee
                     };
+
+                    const isShort = trade.direcao === 'SHORT';
+                    const margemUsd = calcularMargem(trade);
+                    const exposicaoUsd = calcularValorTotal(trade);
+                    const isTradeSelected = selectedTradeIds.has(originalTrade.id);
 
                     return (
                       <tr 
                         key={`${originalTrade.id || 'trade'}-${index}`} 
-                        className={`border-b border-zinc-800/30 transition-colors hover:bg-zinc-800/40 ${
-                          index % 2 === 0 ? 'bg-transparent' : 'bg-zinc-900/20'
-                        }`}
+                        className={`transition-colors hover:bg-[var(--bg-surface-subtle)]/70 ${isTradeSelected ? 'bg-blue-500/5' : ''}`}
                       >
+                        {/* SELEÇÃO */}
+                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                          <input
+                            type="checkbox"
+                            checked={isTradeSelected}
+                            onChange={() => toggleTradeSelect(originalTrade.id)}
+                            aria-label={`Selecionar ${originalTrade.moeda}`}
+                            className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-blue-600 cursor-pointer align-middle"
+                          />
+                        </td>
+
                         {/* DATA */}
-                        <td className="w-[95px] py-3 pl-2 pr-1 text-[10px] font-mono text-zinc-500 whitespace-nowrap text-left">
+                        <td className="py-2.5 px-2.5 text-[11px] tabular-nums text-[var(--text-muted)] whitespace-nowrap text-left font-medium">
                           {trade.date}
                         </td>
 
-                        {/* TICKER */}
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <img
-                              src={getLogoUrl(trade.ticker)}
-                              alt={trade.ticker}
-                              className="w-5 h-5 rounded-full"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                            <span className="text-white font-bold text-sm">{trade.ticker}</span>
-                          </div>
-                        </td>
-
-                        {/* COMPRA */}
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col text-right">
-                            <span className="text-white font-mono text-sm">${trade.compra?.toFixed(4)}</span>
-                            <span className="text-zinc-500 font-mono text-xs">${trade.cotacao?.toFixed(4) || '—'}</span>
-                          </div>
-                        </td>
-
-                        {/* VALOR TOTAL */}
-                        <td className="py-3 w-[120px] px-2 text-right font-mono text-sm text-white whitespace-nowrap">
-                          $ {calcularValorTotal(trade).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-
-                        {/* PNL */}
-                        <td className="px-4 py-3 text-sm text-right whitespace-nowrap">
+                        {/* LOCAL (INSTITUIÇÃO & CONTA) */}
+                        <td className="px-2 py-2.5 text-left whitespace-nowrap">
                           {(() => {
-                            let valorPnl = Number(trade.pnl) || 0;
-
-                            // Se a operação estiver ABERTA, calcula o PNL Flutuante (Unrealized PNL)
-                            if (trade.status === 'OPEN' || trade.status === 'ABERTO') {
-                              const cotacao = Number(trade.cotacao) || Number(trade.compra);
-                              const compra = Number(trade.compra) || 0;
-                              const qtd = Number(trade.quantidade) || 0;
-                              const taxa = Number(trade.taxa) || 0;
-
-                              if (trade.direcao === 'LONG') {
-                                valorPnl = ((cotacao - compra) * qtd) - taxa;
-                              } else if (trade.direcao === 'SHORT') {
-                                valorPnl = ((compra - cotacao) * qtd) - taxa;
-                              }
-                            }
-
-                            const isGain = valorPnl >= 0;
-
+                            const instMatch = institutions.find(i => i.nome.toLowerCase() === (trade.instituicao || '').toLowerCase());
+                            const resolvedAcc = resolveRecordAccount(originalTrade, institutions);
+                            const shortAcc = formatShortAccountLabel(resolvedAcc.nome);
                             return (
-                              <span className={`font-bold font-mono tracking-tight ${isGain ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {isGain ? '+' : '-'}$ {Math.abs(valorPnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </span>
-                            );
-                          })()}
-                        </td>
-
-                        {/* STOP LOSS */}
-                        <td className="px-4 py-3">
-                          {(() => {
-                            const isStopGain = trade.direcao === 'LONG' ? trade.stopLoss > trade.compra : trade.stopLoss < trade.compra;
-                            return (
-                              <span className={`font-mono text-sm font-bold ${isStopGain ? 'text-green-400' : 'text-red-400'}`}>
-                                ${trade.stopLoss?.toFixed(4)}
-                              </span>
-                            );
-                          })()}
-                        </td>
-
-                        {/* TRACK — nova barra visual horizontal */}
-                        <td className="px-4 py-3 min-w-[280px]">
-                          {(() => {
-                            const { posicoes, posicaoTriangulo } = calcularPosicoesTrack(trade);
-                            const cor = corTriangulo(posicaoTriangulo, trade.status, trade.direcao);
-                            const simboloTriangulo = trade.direcao === 'LONG' ? '▲' : '▼';
-
-                            return (
-                              <div className="flex items-center gap-2 w-full">
-                                <span className={`text-lg font-bold ${cor} flex-shrink-0`}>
-                                  {simboloTriangulo}
+                              <div
+                                title={`${trade.instituicao || 'Sem corretora'} • ${resolvedAcc.nome}`}
+                                className="inline-flex items-center gap-1.5 max-w-[115px]"
+                              >
+                                <span className="inline-flex items-center justify-center p-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] shrink-0 shadow-xs">
+                                  <InstitutionIcon 
+                                    iconId={instMatch?.icone} 
+                                    name={trade.instituicao} 
+                                    tipo={instMatch?.tipo} 
+                                    color={instMatch?.cor_hex} 
+                                    className="w-3.5 h-3.5 shrink-0" 
+                                    size={14} 
+                                  />
                                 </span>
-                                <div className="flex flex-col gap-1 flex-1">
-                                  <div className="flex justify-between w-full">
-                                    {posicoes.map((pos, index) => (
-                                      <div key={index} className="flex flex-col items-center" style={{ width: '14.28%' }}>
-                                        {posicaoTriangulo === index ? (
-                                          <span className={`text-sm font-bold leading-none ${cor}`}>
-                                            {simboloTriangulo}
-                                          </span>
-                                        ) : (
-                                          <span className="text-transparent text-sm leading-none">▲</span>
-                                        )}
-                                      </div>
-                                    ))}
-                                  </div>
-                                  <div className="flex justify-between w-full">
-                                    {posicoes.map((pos, index) => {
-                                      const isAtivo = posicaoTriangulo === index;
-                                      const corLabel = pos.tipo === 'stop'
-                                        ? (isAtivo ? 'text-red-400' : 'text-zinc-600')
-                                        : pos.tipo === 'alvo'
-                                          ? (isAtivo ? 'text-green-400' : 'text-zinc-600')
-                                          : (isAtivo ? 'text-blue-400' : 'text-zinc-500');
-                                      return (
-                                        <div key={index} className="flex flex-col items-center" style={{ width: '14.28%' }}>
-                                          <div className={`text-[9px] font-bold ${corLabel}`}>
-                                            {pos.label}
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                  <div className="w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
-                                    <div
-                                      className={`h-full rounded-full transition-all duration-300 ${
-                                        posicaoTriangulo <= 2
-                                          ? 'bg-gradient-to-r from-red-500 to-yellow-500'
-                                          : posicaoTriangulo === 3
-                                            ? 'bg-blue-500'
-                                            : 'bg-gradient-to-r from-green-500 to-emerald-400'
-                                      }`}
-                                      style={{ width: `${(posicaoTriangulo / 6) * 100}%` }}
-                                    />
-                                  </div>
-                                </div>
+                                <span className="text-[11px] text-[var(--text-muted)] truncate">
+                                  {shortAcc}
+                                </span>
                               </div>
                             );
                           })()}
                         </td>
 
-                        {/* ALVO FINAL — valor do último alvo */}
-                        <td className="py-3 w-[120px] px-2 text-left whitespace-nowrap">
-                          {(() => {
-                            // Pega o último alvo com valor > 0, do A5 para trás
-                            const ultimoAlvoValido = trade.targets
-                              ?.slice(0, 5)   // considera apenas A1 a A5
-                              .reverse()      // começa do A5 backwards
-                              .find(t => t && t > 0); // primeiro maior que zero
+                        {/* ATIVO */}
+                        <td className="px-2 py-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <CryptoTokenIcon ticker={trade.ticker || trade.ativo} size={18} />
+                            <span className="text-[var(--text-main)] font-normal text-xs sm:text-sm">{trade.ticker}</span>
+                          </div>
+                        </td>
 
+                        {/* TIPO / ALAVANCAGEM (VERDE = LONG / VERMELHO = SHORT) */}
+                        <td className="px-1.5 py-2.5 text-center whitespace-nowrap">
+                          <span
+                            className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums tracking-wider border ${
+                              isShort
+                                ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                                : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                            }`}
+                            title={`${trade.direcao} · Alavancagem ${mult}x`}
+                          >
+                            {mult}X
+                          </span>
+                        </td>
+
+                        {/* COMPRA */}
+                        <td className="px-2 py-2.5 whitespace-nowrap">
+                          {(() => {
+                            const entryCount = parseTradeEntryHistory(originalTrade.notas).length;
                             return (
-                              <span 
-                                className="text-xs font-mono text-green-500 font-bold"
-                                title={ultimoAlvoValido ? `$ ${formatPreciso(ultimoAlvoValido)}` : '-'}
+                              <div
+                                className="flex flex-col text-right"
+                                title={entryCount > 1 ? `Preço médio consolidado de ${entryCount} entradas` : undefined}
                               >
-                                {ultimoAlvoValido
-                                  ? `$${formatSmart(ultimoAlvoValido)}`
-                                  : '-'}
-                              </span>
+                                <span className="text-[var(--text-main)] tabular-nums text-xs sm:text-sm font-normal">
+                                  ${trade.compra?.toFixed(4)}
+                                  {entryCount > 1 && (
+                                    <span className="ml-1 text-[10px] text-blue-500 font-normal">
+                                      ({entryCount})
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="text-[var(--text-subtle)] tabular-nums text-[11px] font-normal">
+                                  ${trade.cotacao?.toFixed(4) || '—'}
+                                </span>
+                              </div>
                             );
                           })()}
                         </td>
 
-                        {/* INSTITUIÇÃO */}
-                        <td className="px-2 py-3 text-left">
-                          <div className="flex flex-col items-start gap-0.5">
-                            <span className="text-zinc-300 text-xs font-semibold">{trade.instituicao}</span>
-                            {originalTrade.conta_corretora_nome && (
-                              <span className="text-[9px] bg-zinc-900 border border-zinc-750 text-green-400 font-mono px-1.5 py-0.5 rounded truncate max-w-[130px] flex items-center gap-1" title={originalTrade.conta_corretora_nome}>
-                                <span className="w-1 h-1 rounded-full bg-green-500 shrink-0"></span>
-                                {originalTrade.conta_corretora_nome}
+                        {/* EXPOSIÇÃO / MARGEM */}
+                        <td className="py-2.5 px-2 text-right tabular-nums whitespace-nowrap">
+                          <div className="flex flex-col items-end">
+                            <span className="text-xs sm:text-sm font-bold text-[var(--text-main)]">
+                              $ {exposicaoUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                            {mult > 1 && (
+                              <span className="text-[10px] text-[var(--text-muted)] font-normal">
+                                Margem ${margemUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </span>
                             )}
                           </div>
                         </td>
 
+                        {/* PNL */}
+                        <td className="px-2 py-2.5 text-xs sm:text-sm text-right whitespace-nowrap">
+                          {(() => {
+                            const valorPnl = trade.pnl;
+                            const isGain = valorPnl >= 0;
+                            const roiMargin = margemUsd > 0 ? (valorPnl / margemUsd) * 100 : 0;
+
+                            return (
+                              <div className="flex flex-col items-end">
+                                <span className={`font-normal tabular-nums tracking-tight ${isGain ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                  {isGain ? '+' : '-'}$ {Math.abs(valorPnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                                {margemUsd > 0 && (
+                                  <span className={`text-[10px] tabular-nums ${isGain ? 'text-emerald-500/80' : 'text-rose-500/80'}`}>
+                                    {roiMargin >= 0 ? '+' : ''}{roiMargin.toFixed(1)}%
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+
+                        {/* STOP · TRACK · ALVO (COLUNA UNIFICADA COMPACTA) */}
+                        <td className="px-2.5 py-2 min-w-[215px]">
+                          {(() => {
+                            const hasStop = trade.stopLoss > 0;
+                            const isStopGain = trade.direcao === 'LONG' ? trade.stopLoss > trade.compra : trade.stopLoss < trade.compra;
+                            const targets = trade.targets || [];
+                            const ultimoAlvoValido = targets
+                              .slice(0, 6)
+                              .reverse()
+                              .find((t: any) => t && Number(t) > 0);
+                            const indexAlvo = targets.findIndex((t: any) => t === ultimoAlvoValido);
+                            const totalAlvosConfigurados = targets.filter((t: any) => t && Number(t) > 0).length;
+
+                            return (
+                              <div className="flex flex-col gap-1">
+                                <div className="flex items-center justify-between gap-2 text-[10px] leading-none tabular-nums whitespace-nowrap">
+                                  {hasStop ? (
+                                    <span
+                                      className={`font-normal ${isStopGain ? 'text-emerald-400' : 'text-rose-400'}`}
+                                      title={`Stop Loss: $${formatPreciso(trade.stopLoss)}`}
+                                    >
+                                      ${trade.stopLoss.toFixed(4)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[var(--text-subtle)]">Sem SL</span>
+                                  )}
+
+                                  {ultimoAlvoValido ? (
+                                    <span
+                                      className="text-right font-normal text-emerald-500"
+                                      title={`Alvo ${indexAlvo + 1}: $${formatPreciso(ultimoAlvoValido)}${totalAlvosConfigurados > 1 ? ` (${totalAlvosConfigurados} alvos)` : ''}`}
+                                    >
+                                      ${formatSmart(ultimoAlvoValido)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[var(--text-subtle)]">Sem alvo</span>
+                                  )}
+                                </div>
+
+                                <TradeTrackBar
+                                  compra={trade.compra}
+                                  cotacao={trade.cotacao}
+                                  stopLoss={trade.stopLoss}
+                                  targets={trade.targets}
+                                  direcao={trade.direcao}
+                                  status={trade.status}
+                                  pnl={trade.pnl}
+                                  quantidade={trade.quantidadeRestante}
+                                  alavancagem={trade.alavancagem}
+                                  precoSaida={trade.precoSaida}
+                                  compact
+                                />
+                              </div>
+                            );
+                          })()}
+                        </td>
+
                         {/* OPÇÕES */}
-                        <td className="py-3 px-2 text-center col-opcoes">
-                          <div className="flex items-center justify-center gap-2">
+                        <td className="py-2.5 px-2 text-center col-opcoes whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-1.5">
                             {trade.status === 'ABERTO' || trade.status === 'OPEN' ? (
-                              <button 
-                                onClick={() => setModalEncerramento({
-                                  isOpen: true,
-                                  trade: trade,
-                                  cotacaoSaida: '',
-                                  dataSaida: new Date().toISOString().slice(0, 16),
-                                  tipoSaida: 'TOTAL',
-                                  quantidadeSaida: trade.quantidadeRestante || trade.quantidade // Puxa o saldo atual
-                                })}
-                                className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold rounded border border-zinc-600 transition-colors cursor-pointer"
-                              >
-                                Saída
-                              </button>
+                              <>
+                                <button 
+                                  onClick={() => openExitModalForTrade(originalTrade)}
+                                  className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-normal rounded border border-zinc-600 transition-colors cursor-pointer"
+                                >
+                                  Saída
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setModalDetalhes({
+                                    isOpen: true,
+                                    trade: { ...trade, originalTrade },
+                                    abaAtiva: parseTradeEntryHistory(originalTrade.notas).length > 1 ? 'EXECUCAO' : 'RESUMO',
+                                  })}
+                                  className="text-zinc-400 hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                                  title="Detalhes e Histórico de Entradas"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                              </>
                             ) : (
                               <button 
                                 onClick={() => setModalDetalhes({ 
@@ -1172,7 +1861,7 @@ export default function TradeDeskView({
                                   trade: { ...trade, originalTrade }, 
                                   abaAtiva: 'RESUMO' 
                                 })}
-                                className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold rounded border border-zinc-600 transition-colors cursor-pointer"
+                                className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-normal rounded border border-zinc-600 transition-colors cursor-pointer"
                               >
                                 Detalhes
                               </button>
@@ -1185,8 +1874,15 @@ export default function TradeDeskView({
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
                             <button 
-                              onClick={() => onDeleteTrade(originalTrade.id)}
-                              className="text-zinc-550 hover:text-red-500 transition-colors cursor-pointer" 
+                              onClick={() => {
+                                setSelectedTradeIds((prev) => {
+                                  const next = new Set(prev);
+                                  next.delete(originalTrade.id);
+                                  return next;
+                                });
+                                onDeleteTrade(originalTrade.id);
+                              }}
+                              className="text-zinc-500 hover:text-red-500 transition-colors cursor-pointer" 
                               title="Excluir"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1198,8 +1894,12 @@ export default function TradeDeskView({
                   })
                 ) : (
                   <tr>
-                    <td colSpan={10} className="text-center py-8 text-zinc-550 uppercase">
-                      Nenhuma posição filtrada nesta sessão da mesa de operações.
+                    <td colSpan={10} className="text-center py-12 text-zinc-500">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <TrendingUp className="w-7 h-7 text-zinc-600 opacity-60" />
+                        <span className="font-normal text-xs text-[var(--text-main)]">Nenhuma operação cadastrada</span>
+                        <span className="text-[11px] text-[var(--text-muted)] font-normal">Clique em "+ Novo Trade" acima ou importe sua planilha CSV para começar.</span>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -1207,59 +1907,63 @@ export default function TradeDeskView({
             </table>
         </div>
 
+        <TablePagination
+          totalItems={filteredTrades.length}
+          pageSize={pageSize}
+          currentPage={safePage}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          label="operações"
+        />
+
         {/* High Density Ledgers Summary Footer */}
-        <div className="mt-4 pt-3 border-t border-zinc-900 text-[10px] text-zinc-550 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="mt-3 pt-3 border-t border-[var(--border-color)] text-[10px] text-[var(--text-muted)] flex flex-col sm:flex-row items-center justify-between gap-3">
           <span>Listando {filteredTrades.length} registros • Total geral: {trades.length} trades</span>
           <span>Total Custos Corretora: $ {trades.reduce((acc, t) => acc + t.taxa_corretora_usd, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
         </div>
       </div>
 
-      {/* ─── SIMULADOR INTERATIVO (Passo 114) ─── */}
-      <div className="bg-[#0c0c0e]/80 border border-zinc-800 p-6 rounded-xl shadow-sm mb-6 flex flex-col">
+      {/* ─── SIMULADOR INTERATIVO ─── */}
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] p-3.5 rounded-lg flex flex-col transition-colors">
         {/* Cabeçalho */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-zinc-900 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 border-b border-[var(--border-color)] pb-2">
           <div className="flex items-center gap-2">
-            <span className="text-lg">🧪</span>
-            <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">
-              Projetor de Risco / Retorno
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <span className="text-xs text-[var(--text-main)] font-semibold uppercase tracking-wider">
+              Simulador de Cotação
             </span>
           </div>
           {ativoSimulador && (
             <button
               onClick={() => handleSelectAtivo(null)}
-              className="text-[9px] text-zinc-500 hover:text-zinc-300 uppercase tracking-widest font-bold border border-zinc-800 px-2.5 py-1 rounded transition-all cursor-pointer"
+              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal border border-[var(--border-color)] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
             >
-              Limpar Seleção
+              Resetar Seleção
             </button>
           )}
         </div>
 
         {/* Linha de Seleção de Ativos */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex flex-wrap gap-2 mb-4">
           {ativosAbertosSimulador.map((ativo, index) => {
             const isSelected = ativoSimulador === ativo;
             return (
               <button
                 key={`${ativo}-${index}`}
                 onClick={() => handleSelectAtivo(isSelected ? null : ativo)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-normal transition-all cursor-pointer ${
                   isSelected 
-                    ? 'bg-violet-600/20 border-violet-500/50 text-white ring-2 ring-violet-500/30 shadow-md shadow-violet-950/20' 
-                    : 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                    ? 'bg-violet-600/15 border-violet-500/50 text-[var(--text-main)] ring-1 ring-violet-500/30' 
+                    : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
-                <img 
-                  src={`https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@master/svg/color/${ativo.toLowerCase()}.svg`} 
-                  alt={ativo}
-                  className="w-4 h-4 rounded-full shrink-0"
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }} 
-                />
+                <CryptoTokenIcon ticker={ativo} size={16} />
                 <span>{ativo}</span>
               </button>
             );
           })}
           {ativosAbertosSimulador.length === 0 && (
-            <span className="text-[10px] text-zinc-500 uppercase font-semibold">
+            <span className="text-[10px] text-[var(--text-subtle)] uppercase font-normal">
               Não há posições abertas para análise de risco.
             </span>
           )}
@@ -1267,8 +1971,8 @@ export default function TradeDeskView({
 
         {/* Renderização Condicional do Conteúdo */}
         {!ativoSimulador ? (
-          <div className="text-center py-12 bg-zinc-950/20 border border-dashed border-zinc-850 rounded-xl">
-            <p className="text-zinc-500 text-xs font-semibold uppercase tracking-wider">
+          <div className="text-center py-6 bg-[var(--bg-surface-subtle)]/60 border border-dashed border-[var(--border-color)] rounded-xl">
+            <p className="text-[var(--text-muted)] text-xs font-normal tracking-wide">
               Selecione um ativo em aberto acima para projetar cenários de risco/retorno.
             </p>
           </div>
@@ -1282,7 +1986,8 @@ export default function TradeDeskView({
             ticker: originalTrade.moeda,
             ativo: originalTrade.moeda,
             compra: originalTrade.preco_compra,
-            quantidade: originalTrade.quantidade,
+            quantidade: originalTrade.quantidade_restante !== undefined ? originalTrade.quantidade_restante : originalTrade.quantidade,
+            alavancagem: getTradeLeverage(originalTrade),
             stopLoss: originalTrade.stop_loss || 0,
             targets: [
               originalTrade.alvo_1,
@@ -1295,23 +2000,26 @@ export default function TradeDeskView({
             direcao: (originalTrade.tipo_operacao?.toUpperCase() === 'SHORT' ? 'SHORT' : 'LONG') as 'LONG' | 'SHORT',
           };
 
-          const stopLossVal = trade.stopLoss || (trade.direcao === 'SHORT' ? trade.compra * 1.1 : trade.compra * 0.9);
           const alvoFinal = trade.targets[trade.targets.length - 1] || (trade.direcao === 'LONG' ? trade.compra * 1.1 : trade.compra * 0.9);
 
           return (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-1">
               {/* Pior Cenário (Stop Loss) */}
               {(() => {
                 const isStopGain = trade.direcao === 'LONG' ? trade.stopLoss > trade.compra : trade.stopLoss < trade.compra;
-                const stopPnl = trade.direcao === 'LONG' ? (trade.stopLoss - trade.compra) * trade.quantidade : (trade.compra - trade.stopLoss) * trade.quantidade;
+                const stopPnl = trade.stopLoss > 0
+                  ? (trade.direcao === 'LONG'
+                      ? (trade.stopLoss - trade.compra) * trade.quantidade * trade.alavancagem
+                      : (trade.compra - trade.stopLoss) * trade.quantidade * trade.alavancagem)
+                  : 0;
                 
                 return (
-                  <div className={`${isStopGain ? 'bg-green-500/10 border-green-500/30' : 'bg-red-500/10 border-red-500/30'} border p-5 rounded-xl flex flex-col items-center justify-center text-center transition-colors`}>
-                    <span className={`${isStopGain ? 'text-green-400' : 'text-red-400'} text-xs font-bold uppercase tracking-wider mb-1`}>
+                  <div className={`${isStopGain ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'} border p-4 rounded-xl flex flex-col items-center justify-center text-center transition-colors`}>
+                    <span className={`${isStopGain ? 'text-emerald-500' : 'text-rose-500'} text-[11px] font-normal uppercase tracking-wider mb-1`}>
                       Pior Cenário ({isStopGain ? 'Gain' : 'Stop'})
                     </span>
-                    <span className="text-white font-mono text-xl mb-2">${trade.stopLoss?.toFixed(4) || '0.0000'}</span>
-                    <div className={`${isStopGain ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'} px-3 py-1 rounded font-mono text-sm font-bold`}>
+                    <span className="text-[var(--text-main)] font-mono text-lg mb-1.5 font-normal tabular-nums">${trade.stopLoss?.toFixed(4) || '0.0000'}</span>
+                    <div className={`${isStopGain ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'} px-2.5 py-0.5 rounded font-mono text-xs font-normal tabular-nums`}>
                       {stopPnl >= 0 ? '+' : '-'}$ {Math.abs(stopPnl).toFixed(2)}
                     </div>
                   </div>
@@ -1319,22 +2027,24 @@ export default function TradeDeskView({
               })()}
 
               {/* Cenário Atual (Breakeven/Mercado) */}
-              <div className="bg-zinc-900 border border-zinc-700 p-5 rounded-xl flex flex-col items-center justify-center text-center">
-                <span className="text-zinc-400 text-xs font-bold uppercase tracking-wider mb-1">Preço de Entrada</span>
-                <span className="text-white font-mono text-xl mb-2">${trade.compra.toFixed(4)}</span>
-                <div className="bg-zinc-800 px-3 py-1 rounded text-zinc-300 font-mono text-sm font-bold">
-                  Risco em Jogo
+              <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] p-4 rounded-xl flex flex-col items-center justify-center text-center">
+                <span className="text-[var(--text-muted)] text-[11px] font-normal uppercase tracking-wider mb-1">
+                  Preço de Entrada {trade.alavancagem > 1 ? `(${trade.alavancagem}x)` : ''}
+                </span>
+                <span className="text-[var(--text-main)] font-mono text-lg mb-1.5 font-normal tabular-nums">${trade.compra.toFixed(4)}</span>
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] px-2.5 py-0.5 rounded text-[var(--text-muted)] font-mono text-xs font-normal tabular-nums">
+                  Exposição ${(trade.compra * trade.quantidade * trade.alavancagem).toFixed(2)}
                 </div>
               </div>
 
               {/* Melhor Cenário (Alvo Final) */}
-              <div className="bg-green-500/10 border border-green-500/30 p-5 rounded-xl flex flex-col items-center justify-center text-center">
-                <span className="text-green-400 text-xs font-bold uppercase tracking-wider mb-1">Melhor Cenário (Alvo)</span>
-                <span className="text-white font-mono text-xl mb-2">${alvoFinal.toFixed(4)}</span>
-                <div className="bg-green-500/20 px-3 py-1 rounded text-green-400 font-mono text-sm font-bold">
+              <div className="bg-emerald-500/10 border-emerald-500/30 border p-4 rounded-xl flex flex-col items-center justify-center text-center">
+                <span className="text-emerald-500 text-[11px] font-normal uppercase tracking-wider mb-1">Melhor Cenário (Alvo)</span>
+                <span className="text-[var(--text-main)] font-mono text-lg mb-1.5 font-normal tabular-nums">${alvoFinal.toFixed(4)}</span>
+                <div className="bg-emerald-500/15 px-2.5 py-0.5 rounded text-emerald-500 font-mono text-xs font-normal tabular-nums">
                   {trade.direcao === 'LONG' 
-                    ? `+$ ${Math.abs((alvoFinal - trade.compra) * trade.quantidade).toFixed(2)}` 
-                    : `+$ ${Math.abs((trade.compra - alvoFinal) * trade.quantidade).toFixed(2)}`}
+                    ? `+$ ${Math.abs((alvoFinal - trade.compra) * trade.quantidade * trade.alavancagem).toFixed(2)}` 
+                    : `+$ ${Math.abs((trade.compra - alvoFinal) * trade.quantidade * trade.alavancagem).toFixed(2)}`}
                 </div>
               </div>
             </div>
@@ -1343,28 +2053,28 @@ export default function TradeDeskView({
 
         {/* Curva de Capital (agora abaixo do Projetor de Risco) */}
         {tradesFechados.length > 0 && (
-          <div className="bg-[#0c0c0e]/80 border border-zinc-800 p-5 rounded-xl mt-6 shadow-sm flex flex-col">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] p-3.5 rounded-lg mt-3 flex flex-col transition-colors">
             
             {/* Header do Gráfico: Título e Filtros */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">📈</span>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 mb-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <span className="text-xs text-[var(--text-main)] font-semibold uppercase tracking-wider">
                     Curva de Capital
                   </span>
                 </div>
                 
                 {/* Botões de Filtro por Ativo */}
-                <div className="flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800">
+                <div className="flex flex-wrap gap-1 bg-[var(--bg-surface-subtle)] p-1 rounded-lg border border-[var(--border-color)]">
                   {ativosUnicos.map((ativo, index) => (
                     <button
                       key={`${ativo}-${index}`}
                       onClick={() => setFiltroGrafico(ativo)}
-                      className={`px-3 py-1 text-[10px] font-bold rounded transition-colors cursor-pointer ${
+                      className={`px-3 py-1 text-xs font-normal rounded-md transition-colors cursor-pointer ${
                         filtroGrafico === ativo 
-                          ? 'bg-violet-600 text-white shadow' 
-                          : 'text-zinc-500 hover:text-zinc-300'
+                          ? 'bg-violet-600 text-white shadow-xs' 
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
                       {ativo}
@@ -1377,15 +2087,15 @@ export default function TradeDeskView({
               {melhorTrade && piorTrade && (
                 <div className="flex gap-4">
                   <div className="flex flex-col items-end">
-                    <span className="text-[9px] uppercase text-zinc-500 font-bold">Melhor Trade</span>
-                    <span className="text-xs font-mono text-green-400 font-bold">
-                      +{melhorTrade.pnl_realizado.toFixed(2)} <span className="text-zinc-600">({melhorTrade.moeda})</span>
+                    <span className="text-[10px] text-[var(--text-subtle)] font-normal">Melhor Trade</span>
+                    <span className="text-xs font-mono text-emerald-500 font-normal">
+                      +{melhorTrade.pnl_realizado.toFixed(2)} <span className="text-[var(--text-muted)]">({melhorTrade.moeda})</span>
                     </span>
                   </div>
-                  <div className="flex flex-col items-end border-l border-zinc-800 pl-4">
-                    <span className="text-[9px] uppercase text-zinc-500 font-bold">Pior Trade</span>
-                    <span className="text-xs font-mono text-red-400 font-bold">
-                      {piorTrade.pnl_realizado.toFixed(2)} <span className="text-zinc-600">({piorTrade.moeda})</span>
+                  <div className="flex flex-col items-end border-l border-[var(--border-color)] pl-4">
+                    <span className="text-[10px] text-[var(--text-subtle)] font-normal">Pior Trade</span>
+                    <span className="text-xs font-mono text-rose-500 font-normal">
+                      {piorTrade.pnl_realizado.toFixed(2)} <span className="text-[var(--text-muted)]">({piorTrade.moeda})</span>
                     </span>
                   </div>
                 </div>
@@ -1393,22 +2103,27 @@ export default function TradeDeskView({
             </div>
 
             {/* Área do Gráfico */}
-            <div className="w-full h-64 mt-2">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="w-full h-64 min-w-0 mt-2">
+              <ResponsiveContainer width="100%" height={256} minWidth={0} initialDimension={{ width: 600, height: 256 }}>
                 <AreaChart data={dadosGrafico} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} stopOpacity={0.4}/>
+                      <stop offset="5%" stopColor={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} stopOpacity={0.3}/>
                       <stop offset="95%" stopColor={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#f1f5f9'} vertical={false} />
                   <XAxis dataKey="nome" hide />
                   <YAxis domain={['auto', 'auto']} hide />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', borderRadius: '8px' }}
+                    contentStyle={{ 
+                      backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', 
+                      borderColor: theme === 'dark' ? '#27272a' : '#e2e8f0', 
+                      borderRadius: '8px',
+                      color: theme === 'dark' ? '#f9fafb' : '#0f172a'
+                    }}
                     itemStyle={{ color: filtroGrafico === 'TODOS' ? '#a78bfa' : '#60a5fa', fontWeight: 'bold', fontFamily: 'monospace' }}
-                    labelStyle={{ color: '#a1a1aa', fontSize: '12px', marginBottom: '4px' }}
+                    labelStyle={{ color: theme === 'dark' ? '#a1a1aa' : '#64748b', fontSize: '12px', marginBottom: '4px' }}
                     formatter={(value) => [
                       `$ ${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 
                       filtroGrafico === 'TODOS' ? 'Saldo' : 'Lucro Acumulado'
@@ -1426,7 +2141,7 @@ export default function TradeDeskView({
                     type="monotone" 
                     dataKey="equity" 
                     stroke={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} 
-                    strokeWidth={3} 
+                    strokeWidth={2.5} 
                     fillOpacity={1} 
                     fill="url(#colorEquity)" 
                   />
@@ -1437,250 +2152,1030 @@ export default function TradeDeskView({
         )}
       </div>
 
-      {/* ─── MODAL DE ENCERRAMENTO DE OPERAÇÃO ─── */}
-      {modalEncerramento.isOpen && modalEncerramento.trade && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm select-none">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-xl p-6 w-full max-w-md shadow-2xl">
-            
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">🏁</span>
-                <span className="text-sm uppercase tracking-wider text-zinc-100 font-bold">
-                  Registrar Saída
-                </span>
-              </div>
-              <button 
-                onClick={() => setModalEncerramento({ ...modalEncerramento, isOpen: false })}
-                className="text-zinc-555 hover:text-white cursor-pointer"
-              >✕</button>
-            </div>
+      {/* ─── MODAL DE ENCERRAMENTO DE OPERAÇÃO (MOBILE-FIRST COM 2 ABAS + RODAPÉ FIXO) ─── */}
+      {modalEncerramento.isOpen && modalEncerramento.trade && (() => {
+        const modalTrade = modalEncerramento.trade;
+        const orig: Trade | undefined = modalTrade.originalTrade;
+        const notasStr = modalTrade.notas || orig?.notas;
+        const closePercents = parseTradeTargetClosePercents(notasStr);
+        const rawTargets = [
+          orig?.alvo_1 ?? modalTrade.targets?.[0] ?? modalTrade.alvo1 ?? modalTrade.alvo_1,
+          orig?.alvo_2 ?? modalTrade.targets?.[1] ?? modalTrade.alvo2 ?? modalTrade.alvo_2,
+          orig?.alvo_3 ?? modalTrade.targets?.[2] ?? modalTrade.alvo3 ?? modalTrade.alvo_3,
+          orig?.alvo_4 ?? modalTrade.targets?.[3] ?? modalTrade.alvo4 ?? modalTrade.alvo_4,
+          orig?.alvo_5 ?? modalTrade.targets?.[4] ?? modalTrade.alvo5 ?? modalTrade.alvo_5,
+          orig?.alvo_6 ?? modalTrade.targets?.[5] ?? modalTrade.alvo6 ?? modalTrade.alvo_6,
+        ];
+        const totalQtyOriginal = Number(orig?.quantidade ?? modalTrade.quantidade ?? modalTrade.quantity) || 0;
+        const remainingQty = Number(modalTrade.quantidadeRestante ?? totalQtyOriginal) || 0;
+        const configuredTargets = rawTargets
+          .map((price, idx) => ({
+            index: idx,
+            label: `Alvo ${idx + 1}`,
+            price: Number(price) || 0,
+            pct: closePercents[idx],
+          }))
+          .filter((item) => item.price > 0 || (item.pct !== null && item.pct > 0));
 
-            {/* Resumo do Trade */}
-            <div className="flex justify-between items-center bg-zinc-800 p-3 rounded-lg border border-zinc-700 mb-4">
-              <div>
-                <p className="text-[10px] uppercase text-zinc-500 font-semibold">Ativo</p>
-                <p className="text-sm font-bold text-white">{modalEncerramento.trade.ativo}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase text-zinc-500 font-semibold">Direção</p>
-                <p className={`text-sm font-bold ${modalEncerramento.trade.direcao === 'SHORT' ? 'text-red-400' : 'text-green-400'}`}>
-                  {modalEncerramento.trade.direcao}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase text-zinc-500 font-semibold">Entrada</p>
-                <p className="text-sm font-mono text-zinc-300">$ {modalEncerramento.trade.cotacaoCompra}</p>
-              </div>
-            </div>
+        const tickerSym = String(modalTrade.ticker || modalTrade.ativo || '').toUpperCase();
+        const isParcialMode = modalEncerramento.tipoSaida === 'PARCIAL';
+        const multModal = getTradeLeverage(modalTrade);
+        const qtdSaindoNum = isParcialMode
+          ? Math.min(remainingQty, Math.max(0, parseFloat(String(modalEncerramento.quantidadeSaida || '0')) || 0))
+          : remainingQty;
+        const remainingPostExit = Math.max(0, Number((remainingQty - qtdSaindoNum).toFixed(8)));
+        const isTruePartialPreview = isParcialMode && remainingPostExit > 1e-8;
+        const remainingMarginPreview = modalTrade.cotacaoCompra * remainingPostExit;
+        const remainingExposurePreview = remainingMarginPreview * multModal;
 
-            {/* Tipo de Saída (Total vs Parcial) */}
-            <div className="flex bg-zinc-950 p-1 rounded-lg border border-zinc-800 mb-4">
-              <button
-                type="button"
-                className={`flex-1 py-2 text-xs font-bold rounded-md transition-colors cursor-pointer ${
-                  modalEncerramento.tipoSaida === 'TOTAL' 
-                    ? 'bg-zinc-800 text-white shadow' 
-                    : 'text-zinc-500 hover:text-zinc-300'
-                }`}
-                onClick={() => setModalEncerramento({ 
-                  ...modalEncerramento, 
-                  tipoSaida: 'TOTAL',
-                  quantidadeSaida: modalEncerramento.trade.quantidadeRestante || modalEncerramento.trade.quantidade
-                })}
-              >
-                ENCERRAMENTO TOTAL
-              </button>
-              <button
-                type="button"
-                className={`flex-1 py-2 text-xs font-bold rounded-md transition-colors cursor-pointer ${
-                  modalEncerramento.tipoSaida === 'PARCIAL' 
-                    ? 'bg-violet-600 text-white shadow' 
-                    : 'text-zinc-500 hover:text-zinc-300'
-                }`}
-                onClick={() => setModalEncerramento({ ...modalEncerramento, tipoSaida: 'PARCIAL' })}
-              >
-                SAÍDA PARCIAL
-              </button>
-            </div>
+        const currentStopLoss = orig?.stop_loss ?? (modalTrade.stopLoss > 0 ? modalTrade.stopLoss : null);
+        const resolvedNewStopLoss = !isTruePartialPreview
+          ? currentStopLoss
+          : modalEncerramento.stopMode === 'BREAKEVEN'
+            ? modalTrade.cotacaoCompra
+            : modalEncerramento.stopMode === 'CUSTOM'
+              ? (() => {
+                  const parsed = parseFloat(String(modalEncerramento.customStopLoss || '').replace(',', '.'));
+                  return Number.isFinite(parsed) && parsed > 0 ? parsed : currentStopLoss;
+                })()
+              : currentStopLoss;
 
-            {/* Campo de Quantidade (Aparece apenas se for PARCIAL) */}
-            {modalEncerramento.tipoSaida === 'PARCIAL' && (
-              <div className="flex flex-col mb-4 p-3 bg-violet-500/10 border border-violet-500/30 rounded-lg">
-                <div className="flex justify-between items-end mb-1">
-                  <label className="text-[10px] uppercase tracking-wider text-violet-400 font-semibold">
-                    Quantidade a Realizar
-                  </label>
-                  <span className="text-[10px] text-zinc-400 font-medium">
-                    Disponível: {modalEncerramento.trade.quantidadeRestante || modalEncerramento.trade.quantidade}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <input 
-                    type="number" 
-                    step="0.01"
-                    className="input-padrao border-violet-500/50 focus:border-violet-400 text-sm py-1.5"
-                    value={modalEncerramento.quantidadeSaida}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      const max = parseFloat(modalEncerramento.trade.quantidadeRestante || modalEncerramento.trade.quantidade);
-                      // Impede que o usuário digite mais do que ele tem
-                      if (val > max) {
-                        setModalEncerramento({...modalEncerramento, quantidadeSaida: max});
-                      } else {
-                        setModalEncerramento({...modalEncerramento, quantidadeSaida: e.target.value});
-                      }
-                    }}
-                  />
-                  {/* Botões rápidos de % */}
-                  <div className="flex gap-1">
-                    {[25, 50, 75].map(pct => (
-                      <button 
-                        key={pct}
+        const rebalancedPreviewPcts =
+          isTruePartialPreview && modalEncerramento.rebalanceTargets && orig
+            ? rebalanceTargetClosePercentsAfterPartialExit(orig, modalEncerramento.hitTargetIndex)
+            : undefined;
+
+        const hasValidExitPrice =
+          Boolean(modalEncerramento.cotacaoSaida) && parseFloat(modalEncerramento.cotacaoSaida) > 0;
+        const hasValidQty = isParcialMode ? qtdSaindoNum > 0 : remainingQty > 0;
+        const canSubmit = hasValidExitPrice && hasValidQty;
+
+        const diaryState = modalEncerramento.diary;
+        const hasDiaryContent = Boolean(
+          diaryState.gatilhoEntrada ||
+            diaryState.analiseContexto.trim() ||
+            diaryState.acertouSetup ||
+            diaryState.seguiuPlano ||
+            diaryState.erroOperacional !== null ||
+            diaryState.notaTrade > 0 ||
+            diaryState.emocaoTrade ||
+            diaryState.disciplinaTrade ||
+            diaryState.licaoAprendida.trim() ||
+            diaryState.intencaoTrade
+        );
+
+        const updateDiaryField = <K extends keyof TradeDiaryFields>(
+          key: K,
+          value: TradeDiaryFields[K]
+        ) => {
+          setModalEncerramento((prev) => ({
+            ...prev,
+            diary: {
+              ...prev.diary,
+              [key]: value,
+            },
+          }));
+        };
+
+        const handleSaveDiaryOnly = () => {
+          if (!orig) return;
+          const nextNotas = updateTradeDiaryNotas(orig.notas, diaryState);
+          const updatedOrig: Trade = { ...orig, notas: nextNotas };
+          setTrades((prev) => prev.map((t) => (t.id === orig.id ? updatedOrig : t)));
+          setModalEncerramento((prev) => ({
+            ...prev,
+            trade: {
+              ...prev.trade,
+              notas: nextNotas,
+              originalTrade: updatedOrig,
+            },
+          }));
+          showNotification('Diário do trade atualizado!', 'success');
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 select-none">
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl transition-colors">
+              {/* Sticky Header */}
+              <div className="shrink-0 px-4 sm:px-5 pt-3.5 pb-0 border-b border-[var(--border-color)] bg-[var(--bg-surface)]">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Flag className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                    <span className="text-sm text-[var(--text-main)] font-medium truncate">
+                      Registrar Saída
+                    </span>
+                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-[var(--text-muted)]">
+                      {tickerSym}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {orig && (
+                      <button
                         type="button"
-                        className="px-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold rounded border border-zinc-700 cursor-pointer"
                         onClick={() => {
-                          const max = parseFloat(modalEncerramento.trade.quantidadeRestante || modalEncerramento.trade.quantidade);
-                          setModalEncerramento({...modalEncerramento, quantidadeSaida: Number((max * (pct/100)).toFixed(4))});
+                          if (modalEncerramento.fromQueue) {
+                            onClearExitQueue?.();
+                          }
+                          setModalEncerramento((prev) => ({
+                            ...prev,
+                            isOpen: false,
+                            fromQueue: false,
+                          }));
+                          onEditTrade(orig);
                         }}
+                        className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-blue-500/50 text-[11px] text-[var(--text-main)] transition-colors cursor-pointer"
+                        title="Abrir formulário completo para editar entrada, alvos, stop loss, alavancagem ou taxas"
                       >
-                        {pct}%
+                        <Pencil className="w-3 h-3 text-blue-500 shrink-0" />
+                        <span className="hidden sm:inline">Editar Dados</span>
+                        <span className="sm:hidden">Editar</span>
                       </button>
-                    ))}
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (modalEncerramento.fromQueue) {
+                          onClearExitQueue?.();
+                        }
+                        setModalEncerramento((prev) => ({ ...prev, isOpen: false, fromQueue: false }));
+                      }}
+                      className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer text-sm transition-colors"
+                      aria-label="Fechar modal"
+                    >
+                      ✕
+                    </button>
                   </div>
                 </div>
+
+                {/* Guided Queue Banner */}
+                {modalEncerramento.fromQueue && (
+                  <div className="mb-3 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-amber-500">
+                        {pendingExitQueue.length > 1
+                          ? `Fila de Alertas • ${pendingExitQueue.length} pendentes`
+                          : 'Alerta de Execução'}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {pendingExitQueue.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setModalEncerramento((prev) => ({ ...prev, isOpen: false }));
+                              onAdvanceExitQueue?.();
+                            }}
+                            className="px-2 py-0.5 rounded border border-amber-500/40 text-[10px] text-amber-500 hover:bg-amber-500/15 transition-colors cursor-pointer"
+                          >
+                            Pular p/ próximo
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClearExitQueue?.();
+                            setModalEncerramento((prev) => ({ ...prev, isOpen: false, fromQueue: false }));
+                          }}
+                          className="px-2 py-0.5 rounded border border-[var(--border-color)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                        >
+                          Fechar fila
+                        </button>
+                      </div>
+                    </div>
+                    {modalEncerramento.alertReason && (
+                      <p className="text-[11px] text-[var(--text-main)]">
+                        {modalEncerramento.alertReason}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Navegação 2 Abas (Mobile-friendly) */}
+                <div className="flex gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'SAIDA' }))}
+                    className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      modalEncerramento.activeTab === 'SAIDA'
+                        ? 'border-blue-500 text-blue-500'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>Saída &amp; Rebalanceamento</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'DIARIO' }))}
+                    className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      modalEncerramento.activeTab === 'DIARIO'
+                        ? 'border-emerald-500 text-emerald-500'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Diário do Trade</span>
+                    {diaryState.notaTrade > 0 ? (
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 font-mono">
+                        {diaryState.notaTrade}★
+                      </span>
+                    ) : hasDiaryContent ? (
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    ) : null}
+                  </button>
+                </div>
               </div>
-            )}
 
-            {/* Campos de Saída */}
-            <div className="flex flex-col gap-4 mb-6">
-              <div className="flex flex-col">
-                <label className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
-                  Data e Hora de Saída
-                </label>
-                <input 
-                  type="datetime-local" 
-                  className="input-padrao"
-                  value={modalEncerramento.dataSaida}
-                  onChange={(e) => setModalEncerramento({...modalEncerramento, dataSaida: e.target.value})}
-                />
+              {/* Scrollable Body */}
+              <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+                {modalEncerramento.activeTab === 'SAIDA' ? (
+                  <>
+                    {/* Resumo do Trade */}
+                    <div className="flex justify-between items-center bg-[var(--bg-surface-subtle)] p-3 rounded-xl border border-[var(--border-color)]">
+                      <div>
+                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Ativo</p>
+                        <p className="text-sm font-normal text-[var(--text-main)]">{modalTrade.ativo}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Direção</p>
+                        <p className={`text-sm font-normal ${modalTrade.direcao === 'SHORT' ? 'text-rose-500' : 'text-emerald-500'}`}>
+                          {modalTrade.direcao}
+                          {multModal > 1 ? ` ${multModal}x` : ''}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Entrada (Mantida)</p>
+                        <p className="text-sm font-mono text-[var(--text-main)] font-normal">$ {formatSmart(modalTrade.cotacaoCompra)}</p>
+                      </div>
+                    </div>
+
+                    {/* Tipo de Saída (Total vs Parcial) */}
+                    <div className="flex bg-[var(--bg-surface-subtle)] p-1 rounded-xl border border-[var(--border-color)]">
+                      <button
+                        type="button"
+                        className={`flex-1 py-2 text-xs font-normal rounded-lg transition-colors cursor-pointer ${
+                          !isParcialMode
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        }`}
+                        onClick={() =>
+                          setModalEncerramento((prev) => ({
+                            ...prev,
+                            tipoSaida: 'TOTAL',
+                            quantidadeSaida: remainingQty,
+                          }))
+                        }
+                      >
+                        Encerramento Total
+                      </button>
+                      <button
+                        type="button"
+                        className={`flex-1 py-2 text-xs font-normal rounded-lg transition-colors cursor-pointer ${
+                          isParcialMode
+                            ? 'bg-violet-600 text-white shadow-xs'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        }`}
+                        onClick={() =>
+                          setModalEncerramento((prev) => {
+                            const prevQty = parseFloat(String(prev.quantidadeSaida || '0')) || 0;
+                            const initialPartialQty =
+                              prevQty > 0 && prevQty < remainingQty
+                                ? prevQty
+                                : Number((remainingQty * 0.5).toFixed(6));
+                            return {
+                              ...prev,
+                              tipoSaida: 'PARCIAL',
+                              quantidadeSaida: initialPartialQty,
+                            };
+                          })
+                        }
+                      >
+                        Saída Parcial
+                      </button>
+                    </div>
+
+                    {/* Alvos & Percentuais Planejados para Conferência */}
+                    {configuredTargets.length > 0 && (
+                      <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)]">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[11px] font-normal text-[var(--text-main)] flex items-center gap-1.5">
+                            <Target className="w-3.5 h-3.5 text-emerald-500" />
+                            Alvos &amp; % Planejados
+                          </span>
+                          <span className="text-[10px] text-[var(--text-muted)]">
+                            {isParcialMode ? 'Preenche preço e % parcial' : 'Preenche preço p/ saída total'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 font-mono">
+                          {configuredTargets.map((item) => {
+                            const expectedQty =
+                              item.pct && remainingQty > 0
+                                ? remainingQty * (item.pct / 100)
+                                : null;
+                            const appliedQty =
+                              expectedQty !== null
+                                ? Number(Math.min(remainingQty, expectedQty).toFixed(6))
+                                : null;
+                            const isSelectedPrice =
+                              item.price > 0 &&
+                              Math.abs((parseFloat(modalEncerramento.cotacaoSaida) || 0) - item.price) < 1e-8;
+
+                            return (
+                              <button
+                                key={item.label}
+                                type="button"
+                                onClick={() => {
+                                  setModalEncerramento((prev) => ({
+                                    ...prev,
+                                    cotacaoSaida: item.price > 0 ? String(item.price) : prev.cotacaoSaida,
+                                    hitTargetIndex: item.index,
+                                    quantidadeSaida:
+                                      isParcialMode && appliedQty !== null && appliedQty > 0
+                                        ? appliedQty
+                                        : isParcialMode
+                                          ? prev.quantidadeSaida
+                                          : remainingQty,
+                                  }));
+                                }}
+                                className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                                  isSelectedPrice
+                                    ? 'bg-emerald-500/15 border-emerald-500/50'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)] hover:border-emerald-500/40'
+                                }`}
+                                title={
+                                  expectedQty !== null
+                                    ? `${item.label}: $${formatSmart(item.price)} • ${item.pct}% do saldo aberto (≈ ${formatSmart(expectedQty)} ${tickerSym})`
+                                    : `${item.label}: $${formatSmart(item.price)}`
+                                }
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-[10px] text-[var(--text-muted)]">{item.label}</span>
+                                  <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                    item.pct
+                                      ? 'bg-emerald-500/15 text-emerald-500'
+                                      : 'bg-[var(--bg-surface-subtle)] text-[var(--text-subtle)]'
+                                  }`}>
+                                    {item.pct ? `${item.pct}%` : '—'}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-[var(--text-main)] mt-0.5 tabular-nums">
+                                  {item.price > 0 ? `$ ${formatSmart(item.price)}` : '—'}
+                                </div>
+                                {expectedQty !== null && (
+                                  <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                                    ≈ {formatSmart(expectedQty)} {tickerSym}
+                                  </div>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Campo de Quantidade + Rebalanceamento (Aparece apenas se for PARCIAL) */}
+                    {isParcialMode && (() => {
+                      const pctDaTotal = totalQtyOriginal > 0 ? (qtdSaindoNum / totalQtyOriginal) * 100 : 0;
+                      const pctDoRestante = remainingQty > 0 ? (qtdSaindoNum / remainingQty) * 100 : 0;
+
+                      return (
+                        <div className="space-y-3">
+                          <div className="flex flex-col p-3 bg-violet-500/10 border border-violet-500/30 rounded-xl">
+                            <div className="flex justify-between items-end mb-1">
+                              <label className="text-xs text-violet-500 font-normal">
+                                Quantidade a Realizar
+                              </label>
+                              <span className="text-[11px] text-[var(--text-subtle)] font-normal font-mono">
+                                Disponível: {formatSmart(remainingQty)}
+                              </span>
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                type="number"
+                                step="any"
+                                className="input-padrao border-violet-500/50 focus:border-violet-500 text-sm py-1.5 font-normal font-mono"
+                                value={modalEncerramento.quantidadeSaida}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (val > remainingQty) {
+                                    setModalEncerramento({ ...modalEncerramento, quantidadeSaida: remainingQty });
+                                  } else {
+                                    setModalEncerramento({ ...modalEncerramento, quantidadeSaida: e.target.value });
+                                  }
+                                }}
+                              />
+                              <div className="flex gap-1">
+                                {[25, 50, 75].map((pct) => (
+                                  <button
+                                    key={pct}
+                                    type="button"
+                                    className="px-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-main)] text-xs font-normal rounded-lg border border-[var(--border-color)] cursor-pointer"
+                                    onClick={() => {
+                                      setModalEncerramento({
+                                        ...modalEncerramento,
+                                        quantidadeSaida: Number((remainingQty * (pct / 100)).toFixed(6)),
+                                      });
+                                    }}
+                                  >
+                                    {pct}%
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            {qtdSaindoNum > 0 && totalQtyOriginal > 0 && (
+                              <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono text-[var(--text-muted)]">
+                                <span>Equivale a {pctDaTotal.toFixed(1)}% da posição inicial</span>
+                                {Math.abs(remainingQty - totalQtyOriginal) > 1e-8 && (
+                                  <span>{pctDoRestante.toFixed(1)}% do restante</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Painel de Rebalanceamento do Restante */}
+                          {isTruePartialPreview && (
+                            <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-medium text-[var(--text-main)]">
+                                  Rebalanceamento do Restante
+                                </span>
+                                <span className="text-[10px] font-mono text-emerald-500">
+                                  Entrada mantida: ${formatSmart(modalTrade.cotacaoCompra)}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-3 gap-2 text-[10px] font-mono bg-[var(--bg-surface)] p-2 rounded-lg border border-[var(--border-color)]">
+                                <div>
+                                  <span className="text-[var(--text-muted)] block">Qtd restante</span>
+                                  <span className="text-[var(--text-main)]">{formatSmart(remainingPostExit)} {tickerSym}</span>
+                                </div>
+                                <div>
+                                  <span className="text-[var(--text-muted)] block">Margem</span>
+                                  <span className="text-[var(--text-main)]">${remainingMarginPreview.toFixed(2)}</span>
+                                </div>
+                                <div className="text-right">
+                                  <span className="text-[var(--text-muted)] block">Exposição</span>
+                                  <span className="text-[var(--text-main)]">${remainingExposurePreview.toFixed(2)}</span>
+                                </div>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">
+                                  Stop Loss após parcial
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'KEEP' }))}
+                                    className={`px-2 py-1.5 rounded-lg text-[10px] border transition-colors cursor-pointer ${
+                                      modalEncerramento.stopMode === 'KEEP'
+                                        ? 'bg-blue-600/15 border-blue-500/50 text-blue-500'
+                                        : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    Manter ({currentStopLoss ? `$${formatSmart(currentStopLoss)}` : 'Sem SL'})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'BREAKEVEN' }))}
+                                    className={`px-2 py-1.5 rounded-lg text-[10px] border transition-colors cursor-pointer ${
+                                      modalEncerramento.stopMode === 'BREAKEVEN'
+                                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-500'
+                                        : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    Breakeven (${formatSmart(modalTrade.cotacaoCompra)})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'CUSTOM' }))}
+                                    className={`px-2 py-1.5 rounded-lg text-[10px] border transition-colors cursor-pointer ${
+                                      modalEncerramento.stopMode === 'CUSTOM'
+                                        ? 'bg-violet-500/15 border-violet-500/50 text-violet-400'
+                                        : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    Personalizado
+                                  </button>
+                                </div>
+                                {modalEncerramento.stopMode === 'CUSTOM' && (
+                                  <input
+                                    type="number"
+                                    step="any"
+                                    placeholder={`Novo Stop Loss (atual: ${currentStopLoss || 'nenhum'})`}
+                                    value={modalEncerramento.customStopLoss}
+                                    onChange={(e) =>
+                                      setModalEncerramento((prev) => ({ ...prev, customStopLoss: e.target.value }))
+                                    }
+                                    className="input-padrao text-xs font-mono py-1.5 mt-1"
+                                  />
+                                )}
+                              </div>
+
+                              {closePercents.some((v) => v !== null && v > 0) && (
+                                <div className="space-y-1.5 pt-1 border-t border-[var(--border-color)]/60">
+                                  <label className="flex items-center gap-2 text-[11px] text-[var(--text-main)] cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={modalEncerramento.rebalanceTargets}
+                                      onChange={(e) =>
+                                        setModalEncerramento((prev) => ({ ...prev, rebalanceTargets: e.target.checked }))
+                                      }
+                                      className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-violet-600 cursor-pointer"
+                                    />
+                                    <span>Rebalancear % dos alvos restantes (somar 100%)</span>
+                                  </label>
+                                  {rebalancedPreviewPcts && (
+                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                      {rebalancedPreviewPcts.map((pct, idx) =>
+                                        pct !== null && pct > 0 ? (
+                                          <span
+                                            key={idx}
+                                            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-muted)]"
+                                          >
+                                            Alvo {idx + 1}: <strong className="text-emerald-500">{pct}%</strong>
+                                          </span>
+                                        ) : null
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Campos de Saída */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex flex-col">
+                        <label className="text-xs text-[var(--text-muted)] font-normal mb-1">
+                          Data e Hora de Saída
+                        </label>
+                        <input
+                          type="datetime-local"
+                          className="input-padrao font-normal"
+                          value={modalEncerramento.dataSaida}
+                          onChange={(e) => setModalEncerramento({ ...modalEncerramento, dataSaida: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="flex flex-col">
+                        <label className="text-xs text-[var(--text-muted)] font-normal mb-1">
+                          Cotação de Saída ($)
+                        </label>
+                        <input
+                          type="number"
+                          step="any"
+                          className="input-padrao text-base font-mono font-normal"
+                          placeholder="Ex: 65000.00"
+                          value={modalEncerramento.cotacaoSaida}
+                          onChange={(e) => setModalEncerramento({ ...modalEncerramento, cotacaoSaida: e.target.value })}
+                          autoFocus
+                        />
+                      </div>
+                    </div>
+
+                    {/* Preview de Resultado (PNL) */}
+                    <div className={`p-3.5 rounded-xl border flex flex-col items-center justify-center transition-colors ${
+                      !modalEncerramento.cotacaoSaida
+                        ? 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)]'
+                        : isWin
+                        ? 'bg-emerald-500/10 border-emerald-500/30'
+                        : 'bg-rose-500/10 border-rose-500/30'
+                    }`}>
+                      <span className="text-xs text-[var(--text-muted)] font-normal mb-0.5">
+                        Resultado Estimado
+                      </span>
+                      <span className={`text-2xl font-mono font-normal ${
+                        !modalEncerramento.cotacaoSaida
+                          ? 'text-[var(--text-subtle)]'
+                          : isWin
+                          ? 'text-emerald-500'
+                          : 'text-rose-500'
+                      }`}>
+                        {pnlPreview > 0 ? '+' : pnlPreview < 0 ? '-' : ''}$ {Math.abs(pnlPreview).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+
+                    {/* Resumo compacto do Diário clicável (Mobile-friendly) */}
+                    <button
+                      type="button"
+                      onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'DIARIO' }))}
+                      className="w-full text-left p-3 rounded-xl bg-[var(--bg-surface-subtle)] hover:border-emerald-500/40 border border-[var(--border-color)] transition-colors cursor-pointer flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-medium text-[var(--text-main)] flex items-center gap-1.5">
+                            <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+                            Diário do Trade
+                          </span>
+                          {diaryState.notaTrade > 0 && (
+                            <span className="text-[11px] text-amber-500 font-mono">
+                              {'★'.repeat(diaryState.notaTrade)}
+                            </span>
+                          )}
+                          {diaryState.seguiuPlano && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-muted)]">
+                              Plano: {diaryState.seguiuPlano}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
+                          {diaryState.licaoAprendida.trim()
+                            ? diaryState.licaoAprendida
+                            : diaryState.analiseContexto.trim()
+                              ? diaryState.analiseContexto
+                              : 'Toque para revisar ou registrar aprendizados antes de sair'}
+                        </p>
+                      </div>
+                      <span className="text-[11px] text-emerald-500 shrink-0 whitespace-nowrap">
+                        Abrir →
+                      </span>
+                    </button>
+                  </>
+                ) : (
+                  /* ABA 2: DIÁRIO DO TRADE (EDITÁVEL) */
+                  <div className="space-y-4">
+                    {/* Pré-Trade */}
+                    <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] space-y-2.5">
+                      <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] block">
+                        Contexto &amp; Pré-Trade
+                      </span>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[10px] text-[var(--text-muted)] block mb-1">
+                            Gatilho de Entrada
+                          </label>
+                          <select
+                            value={diaryState.gatilhoEntrada}
+                            onChange={(e) => updateDiaryField('gatilhoEntrada', e.target.value)}
+                            className="w-full h-9 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500"
+                          >
+                            <option value="">Selecionar gatilho...</option>
+                            <option value="SALA_DE_SINAIS">Sala de Sinais</option>
+                            <option value="FVG">FVG — Fair Value Gap</option>
+                            <option value="OB">Order Block</option>
+                            <option value="BOS">BOS — Break of Structure</option>
+                            <option value="CHOCH">CHoCH — Change of Character</option>
+                            <option value="LIQUIDEZ">Liquidity Grab</option>
+                            <option value="RETESTE">Reteste S/R</option>
+                            <option value="DIVERGENCIA">Divergência RSI/MACD</option>
+                            <option value="PADRAO_CANDLE">Padrão de Candle</option>
+                            <option value="NOTICIA">Notícia / Evento</option>
+                            <option value="OUTRO">Outro</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-[var(--text-muted)] block mb-1">
+                            Intenção do Trade
+                          </label>
+                          <div className="grid grid-cols-2 gap-1">
+                            {[
+                              { id: 'SCALPING' as const, label: 'Scalp' },
+                              { id: 'DAY_TRADE' as const, label: 'Day' },
+                              { id: 'SWING_TRADE' as const, label: 'Swing' },
+                              { id: 'POSITION' as const, label: 'Position' },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  updateDiaryField(
+                                    'intencaoTrade',
+                                    diaryState.intencaoTrade === opt.id ? '' : opt.id
+                                  )
+                                }
+                                className={`h-8 rounded-md text-[11px] border transition-colors cursor-pointer ${
+                                  diaryState.intencaoTrade === opt.id
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-[var(--text-muted)] block mb-1">
+                          Análise / Contexto de Mercado
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Contexto de mercado na entrada..."
+                          value={diaryState.analiseContexto}
+                          onChange={(e) => updateDiaryField('analiseContexto', e.target.value)}
+                          className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 resize-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Execução & Disciplina */}
+                    <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] space-y-2.5">
+                      <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] block">
+                        Execução &amp; Disciplina
+                      </span>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs text-[var(--text-main)]">Acertou setup?</span>
+                          <div className="flex gap-1">
+                            {(['SIM', 'NÃO', 'PARCIAL'] as const).map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() =>
+                                  updateDiaryField('acertouSetup', diaryState.acertouSetup === opt ? null : opt)
+                                }
+                                className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
+                                  diaryState.acertouSetup === opt
+                                    ? opt === 'SIM'
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : opt === 'NÃO'
+                                        ? 'bg-rose-600 text-white border-rose-600'
+                                        : 'bg-amber-600 text-white border-amber-600'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {opt === 'SIM' ? 'Sim' : opt === 'NÃO' ? 'Não' : 'Parc'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs text-[var(--text-main)]">Seguiu plano?</span>
+                          <div className="flex gap-1">
+                            {(['SIM', 'NÃO', 'PARCIAL'] as const).map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() =>
+                                  updateDiaryField('seguiuPlano', diaryState.seguiuPlano === opt ? null : opt)
+                                }
+                                className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
+                                  diaryState.seguiuPlano === opt
+                                    ? opt === 'SIM'
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : opt === 'NÃO'
+                                        ? 'bg-rose-600 text-white border-rose-600'
+                                        : 'bg-amber-600 text-white border-amber-600'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {opt === 'SIM' ? 'Sim' : opt === 'NÃO' ? 'Não' : 'Parc'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs text-[var(--text-main)]">Houve erro operacional?</span>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDiaryField(
+                                  'erroOperacional',
+                                  diaryState.erroOperacional === true ? null : true
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
+                                diaryState.erroOperacional === true
+                                  ? 'bg-rose-600 text-white border-rose-600'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              Sim
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDiaryField(
+                                  'erroOperacional',
+                                  diaryState.erroOperacional === false ? null : false
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
+                                diaryState.erroOperacional === false
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              Não
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-1 border-t border-[var(--border-color)]/60">
+                        <span className="text-[10px] text-[var(--text-muted)] block mb-1.5">Disciplina</span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { code: 'SEGUIU' as const, label: 'Seguiu plano', active: 'bg-emerald-600 text-white border-emerald-600' },
+                            { code: 'DESVIOU' as const, label: 'Desviou', active: 'bg-amber-600 text-white border-amber-600' },
+                            { code: 'IGNOROU' as const, label: 'Ignorou', active: 'bg-rose-600 text-white border-rose-600' },
+                          ].map((d) => (
+                            <button
+                              key={d.code}
+                              type="button"
+                              onClick={() =>
+                                updateDiaryField(
+                                  'disciplinaTrade',
+                                  diaryState.disciplinaTrade === d.code ? null : d.code
+                                )
+                              }
+                              className={`py-1.5 px-2 rounded-lg text-[11px] border cursor-pointer transition-colors ${
+                                diaryState.disciplinaTrade === d.code
+                                  ? d.active
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              {d.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Avaliação & Lição Aprendida */}
+                    <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[10px] text-[var(--text-muted)] block mb-1">
+                            Nota Geral
+                          </label>
+                          <div className="flex gap-1.5 text-lg text-amber-500">
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() =>
+                                  updateDiaryField('notaTrade', diaryState.notaTrade === n ? 0 : n)
+                                }
+                                className={`cursor-pointer transition-transform hover:scale-110 ${
+                                  n <= diaryState.notaTrade ? 'opacity-100' : 'opacity-30'
+                                }`}
+                                aria-label={`Nota ${n}`}
+                              >
+                                ★
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-[var(--text-muted)] block mb-1">
+                            Sentimento
+                          </label>
+                          <div className="flex flex-wrap gap-1">
+                            {[
+                              { emoji: '😌', code: 'CALMO' as const, label: 'Calmo' },
+                              { emoji: '😤', code: 'ANSIOSO' as const, label: 'Ansioso' },
+                              { emoji: '😰', code: 'MEDO' as const, label: 'Medo' },
+                              { emoji: '🤑', code: 'GANANCIA' as const, label: 'Ganância' },
+                              { emoji: '🤔', code: 'DUVIDA' as const, label: 'Dúvida' },
+                              { emoji: '😐', code: 'NEUTRO' as const, label: 'Neutro' },
+                            ].map((item) => (
+                              <button
+                                key={item.code}
+                                type="button"
+                                title={item.label}
+                                onClick={() =>
+                                  updateDiaryField(
+                                    'emocaoTrade',
+                                    diaryState.emocaoTrade === item.code ? null : item.code
+                                  )
+                                }
+                                className={`p-1.5 rounded-lg border text-xs cursor-pointer transition-all ${
+                                  diaryState.emocaoTrade === item.code
+                                    ? 'bg-emerald-500/20 border-emerald-500'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)]'
+                                }`}
+                              >
+                                {item.emoji}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] text-[var(--text-muted)] block mb-1">
+                          Aprendizado &amp; Reflexão
+                        </label>
+                        <textarea
+                          rows={3}
+                          placeholder="O que funcionou ou o que ajustar na próxima operação?"
+                          value={diaryState.licaoAprendida}
+                          onChange={(e) => updateDiaryField('licaoAprendida', e.target.value)}
+                          className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 resize-none"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleSaveDiaryOnly}
+                          className="px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 text-xs transition-colors cursor-pointer"
+                        >
+                          Salvar só o Diário
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'SAIDA' }))}
+                          className="text-xs text-blue-500 hover:underline cursor-pointer"
+                        >
+                          Voltar para Saída →
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-col">
-                <label className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
-                  Cotação de Saída (USD)
-                </label>
-                <input 
-                  type="number" 
-                  step="0.000001"
-                  className="input-padrao text-lg font-mono"
-                  placeholder="Ex: 65000.00"
-                  value={modalEncerramento.cotacaoSaida}
-                  onChange={(e) => setModalEncerramento({...modalEncerramento, cotacaoSaida: e.target.value})}
-                  autoFocus
-                />
-              </div>
-            </div>
+              {/* Sticky Footer (sempre visível no smartphone) */}
+              <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-[var(--border-color)] bg-[var(--bg-surface)] flex items-center gap-3">
+                {modalEncerramento.activeTab === 'DIARIO' && hasValidExitPrice && (
+                  <div className="text-left shrink-0">
+                    <span className="text-[10px] text-[var(--text-muted)] block leading-none">PNL Est.</span>
+                    <span className={`text-xs font-mono tabular-nums ${isWin ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      {pnlPreview >= 0 ? '+' : '-'}${Math.abs(pnlPreview).toFixed(2)}
+                    </span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className={`flex-1 min-h-[42px] text-white text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    !canSubmit
+                      ? 'bg-zinc-700 cursor-not-allowed opacity-50'
+                      : 'bg-blue-600 hover:bg-blue-500'
+                  }`}
+                  disabled={!canSubmit}
+                  onClick={() => {
+                    if (!orig) return;
+                    const exitPriceNum = parseFloat(modalEncerramento.cotacaoSaida);
+                    const exitQtyNum = isParcialMode ? qtdSaindoNum : remainingQty;
 
-            {/* Preview de Resultado (PNL) */}
-            <div className={`p-4 rounded-lg border mb-6 flex flex-col items-center justify-center transition-colors ${
-              !modalEncerramento.cotacaoSaida ? 'bg-zinc-950 border-zinc-800' :
-              isWin ? 'bg-green-500/10 border-green-500/50' : 
-              'bg-red-500/10 border-red-500/50'
-            }`}>
-              <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold mb-1">
-                Resultado Estimado (PNL)
-              </span>
-              <span className={`text-2xl font-mono font-bold ${
-                !modalEncerramento.cotacaoSaida ? 'text-zinc-650' :
-                isWin ? 'text-green-400' : 'text-red-400'
-              }`}>
-                {pnlPreview > 0 ? '+' : ''}$ {Math.abs(pnlPreview).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
+                    const exitResult = applyTradeExit(orig, {
+                      mode: modalEncerramento.tipoSaida,
+                      exitPrice: exitPriceNum,
+                      exitDate: modalEncerramento.dataSaida || getLocalDateTimeInputValue(),
+                      exitQty: exitQtyNum,
+                      newStopLoss: isTruePartialPreview ? resolvedNewStopLoss : undefined,
+                      rebalanceRemainingTargets: modalEncerramento.rebalanceTargets,
+                      hitTargetIndex: modalEncerramento.hitTargetIndex,
+                      diaryUpdate: diaryState,
+                    });
 
-            {/* Botões de Ação */}
-            <div className="flex gap-2">
-              <button 
-                className={`flex-1 h-10 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                  !modalEncerramento.cotacaoSaida || !modalEncerramento.quantidadeSaida
-                    ? 'bg-zinc-700 cursor-not-allowed opacity-50' 
-                    : isWin ? 'bg-green-600 hover:bg-green-500' : 'bg-red-600 hover:bg-red-500'
-                }`}
-                disabled={!modalEncerramento.cotacaoSaida || !modalEncerramento.quantidadeSaida}
-                onClick={() => {
-                  const isTotal = modalEncerramento.tipoSaida === 'TOTAL';
-                  const classificacaoReal = classificarTempoTrade(modalEncerramento.trade.dataEntrada, modalEncerramento.dataSaida);
-                  
-                  console.log(`Registrando Saída ${isTotal ? 'TOTAL' : 'PARCIAL'}!`, {
-                    quantidade: modalEncerramento.quantidadeSaida,
-                    cotacaoSaida: modalEncerramento.cotacaoSaida,
-                    pnlDestaSaida: pnlPreview,
-                    statusFinal: isTotal ? (isWin ? 'WIN' : 'LOSS') : 'OPEN (Parcial)',
-                    novoSaldoBanca: saldoBanca + pnlPreview
-                  });
+                    setSaldoBanca((prev) => prev + exitResult.exitPnl);
+                    setTrades((prev) =>
+                      prev.map((t) => (t.id === orig.id ? exitResult.updatedTrade : t))
+                    );
 
-                  setSaldoBanca(prev => prev + pnlPreview);
+                    const exitWin = exitResult.exitPnl >= 0;
+                    showNotification(
+                      exitResult.isFullClose
+                        ? `Operação encerrada: ${exitResult.exitPnl >= 0 ? '+' : '-'}$ ${Math.abs(exitResult.exitPnl).toFixed(2)}`
+                        : `Saída parcial registrada (${formatSmart(exitQtyNum)} ${tickerSym}): ${exitResult.exitPnl >= 0 ? '+' : '-'}$ ${Math.abs(exitResult.exitPnl).toFixed(2)}`,
+                      exitWin ? 'success' : 'error'
+                    );
 
-                  const finalizedStatus = isWin ? 'Fechado_Gain' : 'Fechado_Loss';
-                  
-                  setTrades(prev => prev.map(t => {
-                    if (t.id === modalEncerramento.trade.id) {
-                      const operacao = {
-                        ...t,
-                        compra: t.preco_compra,
-                        stopLoss: t.stop_loss || 0,
-                        cotacao: parseFloat(modalEncerramento.cotacaoSaida),
-                        alvo1: t.alvo_1 || 0,
-                        alvo2: t.alvo_2 || 0,
-                        alvo3: t.alvo_3 || 0,
-                        direcao: t.tipo_operacao?.toUpperCase() === 'SHORT' ? 'SHORT' : 'LONG',
-                        status: isTotal ? (isWin ? 'WIN' : 'LOSS') : 'ABERTO',
-                        trackPosicao: undefined as number | undefined
-                      };
-                      const { posicaoTriangulo } = calcularPosicoesTrack(operacao);
-                      operacao.trackPosicao = posicaoTriangulo;
-
-                      if (isTotal) {
-                        return { 
-                          ...t, 
-                          status: finalizedStatus, 
-                          quantidade_restante: 0,
-                          pnl_realizado: Number((t.pnl_realizado + pnlPreview).toFixed(4)),
-                          trackPosicao: operacao.trackPosicao
-                        };
-                      } else {
-                        const currentRemaining = t.quantidade_restante !== undefined ? t.quantidade_restante : t.quantidade;
-                        const newRemaining = Math.max(0, currentRemaining - parseFloat(modalEncerramento.quantidadeSaida.toString()));
-                        return {
-                          ...t,
-                          quantidade_restante: newRemaining,
-                          pnl_realizado: Number((t.pnl_realizado + pnlPreview).toFixed(4)),
-                          status: newRemaining <= 0 ? finalizedStatus : t.status,
-                          trackPosicao: newRemaining <= 0 ? operacao.trackPosicao : t.trackPosicao
-                        };
-                      }
+                    const wasFromQueue = modalEncerramento.fromQueue;
+                    setModalEncerramento({
+                      isOpen: false,
+                      trade: null,
+                      cotacaoSaida: '',
+                      dataSaida: '',
+                      tipoSaida: 'TOTAL',
+                      quantidadeSaida: '',
+                      hitTargetIndex: null,
+                      stopMode: 'KEEP',
+                      customStopLoss: '',
+                      rebalanceTargets: true,
+                      fromQueue: false,
+                      alertReason: undefined,
+                      activeTab: 'SAIDA',
+                      diary: parseTradeDiaryFields(undefined),
+                    });
+                    if (wasFromQueue) {
+                      onAdvanceExitQueue?.();
                     }
-                    return t;
-                  }));
-
-                  showNotification(
-                    isTotal 
-                      ? `Operação encerrada! PNL Realizado: $ ${pnlPreview.toFixed(2)} (${classificacaoReal})`
-                      : `Saída parcial registrada! PNL Realizado nesta parcial: $ ${pnlPreview.toFixed(2)}`, 
-                    isWin ? 'success' : 'error'
-                  );
-
-                  setModalEncerramento({ isOpen: false, trade: null, cotacaoSaida: '', dataSaida: '', tipoSaida: 'TOTAL', quantidadeSaida: '' });
-                }}
-              >
-                {modalEncerramento.tipoSaida === 'TOTAL' ? 'CONFIRMAR ENCERRAMENTO' : 'REGISTRAR PARCIAL'}
-              </button>
+                  }}
+                >
+                  {isTruePartialPreview ? 'Registrar Parcial & Rebalancear' : 'Confirmar Saída Total'}
+                </button>
+              </div>
             </div>
-
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ─── MODAL DE DETALHES (RAIO-X) ─── */}
       {(() => {
@@ -1710,45 +3205,54 @@ export default function TradeDeskView({
         };
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 select-none">
-            <div className="bg-zinc-900 border border-zinc-700 rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 select-none">
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] transition-colors">
               
               {/* Header Fixo */}
-              <div className="p-6 border-b border-zinc-800 flex justify-between items-start">
+              <div className="p-6 border-b border-[var(--border-color)] flex justify-between items-start">
                 <div>
                   <div className="flex items-center gap-3 mb-1">
-                    <span className={`px-2 py-0.5 text-[10px] font-bold rounded ${
-                      tradeParaExibir.status === 'WIN' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                    <span className={`px-2 py-0.5 text-xs font-normal rounded-md ${
+                      tradeParaExibir.status === 'WIN' 
+                        ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' 
+                        : tradeParaExibir.status === 'ABERTO'
+                        ? 'bg-blue-500/15 text-blue-500 border border-blue-500/30'
+                        : 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
                     }`}>
                       {tradeParaExibir.status}
                     </span>
-                    <h2 className="text-xl font-bold text-white">{tradeParaExibir.ativo}</h2>
-                    <span className={`text-sm font-bold ${tradeParaExibir.direcao === 'LONG' ? 'text-green-400' : 'text-red-400'}`}>
+                    <h2 className="text-xl font-normal text-[var(--text-main)]">{tradeParaExibir.ativo}</h2>
+                    <span className={`text-sm font-normal ${tradeParaExibir.direcao === 'LONG' ? 'text-emerald-500' : 'text-rose-500'}`}>
                       {tradeParaExibir.direcao}
                     </span>
+                    {getTradeLeverage(tradeParaExibir) > 1 && (
+                      <span className="px-2 py-0.5 text-xs font-mono rounded bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                        {getTradeLeverage(tradeParaExibir)}x
+                      </span>
+                    )}
                   </div>
-                  <p className="text-xs text-zinc-500 font-mono">{tradeParaExibir.dataEntrada}</p>
+                  <p className="text-xs text-[var(--text-muted)] font-mono">{formatDateTimeDDMMAAHHMM(tradeParaExibir.dataEntrada)}</p>
                 </div>
                 <button 
                   onClick={() => setModalDetalhes({ isOpen: false, trade: null, abaAtiva: 'RESUMO' })}
-                  className="text-zinc-500 hover:text-white p-1 cursor-pointer"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 cursor-pointer"
                 >✕</button>
               </div>
 
               {/* Navegação de Abas */}
-              <div className="flex px-6 pt-4 border-b border-zinc-800 gap-6">
+              <div className="flex px-6 pt-4 border-b border-[var(--border-color)] gap-6">
                 {[
-                  { id: 'RESUMO', label: '📊 Resumo Financeiro' },
-                  { id: 'DIARIO', label: '📓 Diário do Trade' },
-                  { id: 'EXECUCAO', label: '⚙️ Execução' }
+                  { id: 'RESUMO', label: 'Resumo' },
+                  { id: 'DIARIO', label: 'Diário de Trade' },
+                  { id: 'EXECUCAO', label: 'Execução' }
                 ].map(aba => (
                   <button
                     key={aba.id}
                     onClick={() => setModalDetalhes({ ...modalDetalhes, abaAtiva: aba.id as 'RESUMO' | 'DIARIO' | 'EXECUCAO' })}
-                    className={`pb-3 text-sm font-semibold transition-colors border-b-2 cursor-pointer ${
+                    className={`pb-3 text-sm font-normal transition-colors border-b-2 cursor-pointer ${
                       modalDetalhes.abaAtiva === aba.id 
-                        ? 'border-violet-500 text-violet-400' 
-                        : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                        ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400' 
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     {aba.label}
@@ -1757,29 +3261,29 @@ export default function TradeDeskView({
               </div>
 
               {/* Conteúdo Rolável */}
-              <div className="p-6 overflow-y-auto flex-1 text-[#e4e4e7]">
+              <div className="p-6 overflow-y-auto flex-1 text-[var(--text-main)] font-normal">
                 
                 {/* ABA: RESUMO */}
                 {modalDetalhes.abaAtiva === 'RESUMO' && (
                   <div className="space-y-6">
                     {/* PNL e Tempo */}
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-zinc-950 p-4 rounded-lg border border-zinc-800">
-                        <p className="text-[10px] uppercase text-zinc-500 font-bold mb-1">Resultado Final (PNL)</p>
-                        <p className={`text-2xl font-mono font-bold ${tradeParaExibir.pnl > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                          {tradeParaExibir.pnl > 0 ? '+' : ''}$ {Math.abs(tradeParaExibir.pnl || 0).toFixed(2)}
+                      <div className="bg-[var(--bg-surface-subtle)] p-4 rounded-xl border border-[var(--border-color)]">
+                        <p className="text-xs text-[var(--text-muted)] font-normal mb-1">Resultado (PNL)</p>
+                        <p className={`text-2xl font-mono font-normal ${(tradeParaExibir.pnl || 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          {(tradeParaExibir.pnl || 0) > 0 ? '+' : (tradeParaExibir.pnl || 0) < 0 ? '-' : ''}$ {Math.abs(tradeParaExibir.pnl || 0).toFixed(2)}
                         </p>
                       </div>
-                      <div className="bg-zinc-950 p-4 rounded-lg border border-zinc-800">
-                        <p className="text-[10px] uppercase text-zinc-500 font-bold mb-1">Expectativa vs Realidade</p>
+                      <div className="bg-[var(--bg-surface-subtle)] p-4 rounded-xl border border-[var(--border-color)]">
+                        <p className="text-xs text-[var(--text-muted)] font-normal mb-1">Expectativa vs Realidade</p>
                         <div className="flex flex-col gap-1 mt-2">
                           <div className="flex justify-between text-xs">
-                            <span className="text-zinc-400">Intenção:</span>
-                            <span className="text-white font-semibold">{tradeParaExibir.intencaoTrade}</span>
+                            <span className="text-[var(--text-muted)]">Intenção:</span>
+                            <span className="text-[var(--text-main)] font-normal">{tradeParaExibir.intencaoTrade}</span>
                           </div>
                           <div className="flex justify-between text-xs">
                             <span className="text-zinc-400">Realidade:</span>
-                            <span className="text-violet-400 font-semibold">{tradeParaExibir.classificacaoTempo}</span>
+                            <span className="text-violet-400 font-normal">{tradeParaExibir.classificacaoTempo}</span>
                           </div>
                         </div>
                       </div>
@@ -1788,61 +3292,320 @@ export default function TradeDeskView({
                 )}
 
                 {/* ABA: DIÁRIO */}
-                {modalDetalhes.abaAtiva === 'DIARIO' && (
-                  <div className="space-y-6">
-                    <div className="bg-zinc-950 p-4 rounded-lg border border-zinc-800">
-                      <p className="text-[10px] uppercase text-zinc-500 font-bold mb-3">Avaliação da Execução</p>
-                      <div className="flex gap-1 mb-4">
-                        {[1,2,3,4,5].map(star => (
-                          <span key={star} className={`text-xl ${star <= (tradeParaExibir.nota || 0) ? 'text-amber-400' : 'text-zinc-700'}`}>
-                            ★
-                          </span>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div className="flex items-center gap-2">
-                          <span className="text-zinc-400">Seguiu o Plano?</span>
-                          <span className="text-white font-bold">{tradeParaExibir.seguiuPlano ? '✅ Sim' : '❌ Não'}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-zinc-400">Cometeu Erro?</span>
-                          <span className="text-white font-bold">{tradeParaExibir.cometeuErro ? '⚠️ Sim' : '✨ Não'}</span>
-                        </div>
-                      </div>
-                    </div>
+                {modalDetalhes.abaAtiva === 'DIARIO' && (() => {
+                  const fullDiary = parseTradeDiaryFields(tradeParaExibir.originalTrade?.notas);
+                  const emotionLabels: Record<string, string> = {
+                    CALMO: '😌 Calmo',
+                    ANSIOSO: '😤 Ansioso',
+                    MEDO: '😰 Medo',
+                    GANANCIA: '🤑 Ganância',
+                    DUVIDA: '🤔 Dúvida',
+                    NEUTRO: '😐 Neutro',
+                  };
+                  const disciplineLabels: Record<string, string> = {
+                    SEGUIU: 'Seguiu o plano',
+                    DESVIOU: 'Desviou levemente',
+                    IGNOROU: 'Ignorou regras',
+                  };
 
-                    <div className="bg-zinc-950 p-4 rounded-lg border border-zinc-800">
-                      <p className="text-[10px] uppercase text-zinc-500 font-bold mb-2">Lições Aprendidas</p>
-                      <p className="text-sm text-zinc-300 italic">
-                        "{tradeParaExibir.licoes}"
-                      </p>
+                  return (
+                    <div className="space-y-4">
+                      <div className="bg-[var(--bg-surface-subtle)] p-4 rounded-xl border border-[var(--border-color)] space-y-3">
+                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Avaliação da Execução</p>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <span key={star} className={`text-xl ${star <= (fullDiary.notaTrade || 0) ? 'text-amber-400' : 'text-[var(--text-subtle)] opacity-35'}`}>
+                                ★
+                              </span>
+                            ))}
+                          </div>
+                          {fullDiary.emocaoTrade && (
+                            <span className="text-xs px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-color)]">
+                              {emotionLabels[fullDiary.emocaoTrade] || fullDiary.emocaoTrade}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] px-2.5 py-2 rounded-lg border border-[var(--border-color)]">
+                            <span className="text-[var(--text-muted)]">Acertou Setup?</span>
+                            <span className="text-[var(--text-main)] font-medium">{fullDiary.acertouSetup || '—'}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] px-2.5 py-2 rounded-lg border border-[var(--border-color)]">
+                            <span className="text-[var(--text-muted)]">Seguiu o Plano?</span>
+                            <span className="text-[var(--text-main)] font-medium">{fullDiary.seguiuPlano || '—'}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] px-2.5 py-2 rounded-lg border border-[var(--border-color)]">
+                            <span className="text-[var(--text-muted)]">Houve Erro?</span>
+                            <span className="text-[var(--text-main)] font-medium">
+                              {fullDiary.erroOperacional === true ? '⚠️ Sim' : fullDiary.erroOperacional === false ? '✨ Não' : '—'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] px-2.5 py-2 rounded-lg border border-[var(--border-color)]">
+                            <span className="text-[var(--text-muted)]">Disciplina</span>
+                            <span className="text-[var(--text-main)] font-medium">
+                              {fullDiary.disciplinaTrade ? (disciplineLabels[fullDiary.disciplinaTrade] || fullDiary.disciplinaTrade) : '—'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {(fullDiary.gatilhoEntrada || fullDiary.analiseContexto) && (
+                        <div className="bg-[var(--bg-surface-subtle)] p-4 rounded-xl border border-[var(--border-color)] space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Contexto &amp; Gatilho</p>
+                            {fullDiary.gatilhoEntrada && (
+                              <span className="text-[11px] font-mono text-emerald-500">{fullDiary.gatilhoEntrada}</span>
+                            )}
+                          </div>
+                          {fullDiary.analiseContexto && (
+                            <p className="text-xs text-[var(--text-main)] whitespace-pre-line">
+                              {fullDiary.analiseContexto}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="bg-[var(--bg-surface-subtle)] p-4 rounded-xl border border-[var(--border-color)]">
+                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal mb-2">Lições Aprendidas</p>
+                        <p className="text-xs text-[var(--text-main)] italic whitespace-pre-line">
+                          "{fullDiary.licaoAprendida || 'Nenhuma anotação registrada para este trade.'}"
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* ABA: EXECUÇÃO */}
-                {modalDetalhes.abaAtiva === 'EXECUCAO' && (
+                {modalDetalhes.abaAtiva === 'EXECUCAO' && (() => {
+                  const origTradeDetail = tradeParaExibir.originalTrade;
+                  const activeQtyDetail =
+                    tradeParaExibir.status === 'ABERTO' && origTradeDetail
+                      ? getActiveTradeQuantity(origTradeDetail)
+                      : Number(tradeParaExibir.quantidade || 0);
+                  const exitHistory = parseTradeExitHistory(origTradeDetail?.notas);
+
+                  return (
                   <div className="space-y-4 text-[#e4e4e7]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="flex flex-col p-3 bg-zinc-950 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] text-zinc-400 uppercase font-normal">
+                          {tradeParaExibir.status === 'ABERTO' && exitHistory.length > 0 ? 'Margem Restante' : 'Margem (Sem Alav.)'}
+                        </span>
+                        <span className="text-sm font-mono text-white mt-0.5">
+                          $ {(Number(tradeParaExibir.cotacaoCompra) * activeQtyDetail).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex flex-col p-3 bg-zinc-950 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] text-zinc-400 uppercase font-normal">Alavancagem</span>
+                        <span className="text-sm font-mono text-amber-400 mt-0.5">
+                          {getTradeLeverage(tradeParaExibir)}x
+                        </span>
+                      </div>
+                      <div className="flex flex-col p-3 bg-zinc-950 rounded-lg border border-zinc-800">
+                        <span className="text-[10px] text-zinc-400 uppercase font-normal">
+                          {tradeParaExibir.status === 'ABERTO' && exitHistory.length > 0 ? 'Exposição Restante' : 'Exposição'}
+                        </span>
+                        <span className="text-sm font-mono text-white mt-0.5">
+                          $ {(Number(tradeParaExibir.cotacaoCompra) * activeQtyDetail * getTradeLeverage(tradeParaExibir)).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
                     <div className="flex justify-between items-center p-3 bg-zinc-950 rounded-lg border border-zinc-800">
-                      <span className="text-xs text-zinc-400 uppercase font-bold">Preço de Entrada</span>
+                      <span className="text-xs text-zinc-400 uppercase font-normal">Preço de Entrada</span>
                       <span className="text-sm font-mono text-white">$ {tradeParaExibir.cotacaoCompra}</span>
                     </div>
                     <div className="flex justify-between items-center p-3 bg-red-500/5 rounded-lg border border-red-500/20">
-                      <span className="text-xs text-red-400 uppercase font-bold">Stop Loss</span>
+                      <span className="text-xs text-red-400 uppercase font-normal">Stop Loss</span>
                       <span className="text-sm font-mono text-red-400">$ {tradeParaExibir.stopLoss || '—'}</span>
                     </div>
-                    <div className="flex justify-between items-center p-3 bg-green-500/5 rounded-lg border border-green-500/20">
-                      <span className="text-xs text-green-400 uppercase font-bold">Alvo Principal</span>
-                      <span className="text-sm font-mono text-green-400">$ {tradeParaExibir.alvo1 || '—'}</span>
+                    <div className="p-3 bg-green-500/5 rounded-lg border border-green-500/20 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs text-green-400 uppercase font-normal">Metas de Saída (Take Profit)</span>
+                        <span className="text-[10px] text-green-500 font-mono font-normal">
+                          {tradeParaExibir.targets?.filter((t: any) => t && Number(t) > 0).length || 0} alvos configurados
+                        </span>
+                      </div>
+                      {(() => {
+                        const closePcts = parseTradeTargetClosePercents(origTradeDetail?.notas);
+                        return (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 font-mono">
+                            {[
+                              { label: 'Alvo 1', val: origTradeDetail?.alvo_1 || tradeParaExibir.targets?.[0] },
+                              { label: 'Alvo 2', val: origTradeDetail?.alvo_2 || tradeParaExibir.targets?.[1] },
+                              { label: 'Alvo 3', val: origTradeDetail?.alvo_3 || tradeParaExibir.targets?.[2] },
+                              { label: 'Alvo 4', val: origTradeDetail?.alvo_4 || tradeParaExibir.targets?.[3] },
+                              { label: 'Alvo 5', val: origTradeDetail?.alvo_5 || tradeParaExibir.targets?.[4] },
+                              { label: 'Alvo 6', val: origTradeDetail?.alvo_6 || tradeParaExibir.targets?.[5] },
+                            ].map((alvo, idx) => {
+                              const pct = closePcts[idx];
+                              const estQty = pct && activeQtyDetail > 0 ? activeQtyDetail * (pct / 100) : null;
+                              return (
+                                <div key={idx} className="bg-zinc-900/60 p-2 rounded border border-zinc-800 flex flex-col">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[9px] text-zinc-400">{alvo.label}</span>
+                                    {pct && (
+                                      <span className="text-[9px] text-emerald-400 bg-emerald-500/10 px-1 rounded">
+                                        {pct}%
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-xs font-normal text-green-400">
+                                    {alvo.val && Number(alvo.val) > 0 ? `$${formatSmart(alvo.val)}` : '—'}
+                                  </span>
+                                  {estQty !== null && (
+                                    <span className="text-[9px] text-zinc-500 truncate">
+                                      ≈ {formatSmart(estQty)}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </div>
+
+                    {exitHistory.length > 0 && (
+                      <div className="p-3 bg-[var(--bg-surface-subtle)] rounded-lg border border-[var(--border-color)] space-y-2.5 text-[var(--text-main)]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs uppercase tracking-wider font-normal text-[var(--text-main)]">
+                            Histórico de Saídas
+                          </span>
+                          <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                            {exitHistory.length} {exitHistory.length === 1 ? 'saída registrada' : 'saídas registradas'}
+                          </span>
+                        </div>
+                        <div className="divide-y divide-[var(--border-color)]/70">
+                          {exitHistory.map((ex, idx) => (
+                            <div key={idx} className="py-1.5 flex items-center justify-between gap-3 text-xs font-mono">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                    ex.tipo === 'TOTAL'
+                                      ? 'bg-blue-500/15 text-blue-500'
+                                      : 'bg-violet-500/15 text-violet-400'
+                                  }`}
+                                >
+                                  {ex.tipo}
+                                </span>
+                                <span className="text-[11px] text-[var(--text-muted)] truncate">
+                                  {formatDateTimeDDMMAAHHMM(ex.data_hora)}
+                                </span>
+                                {ex.alvo_label && (
+                                  <span className="text-[10px] text-emerald-500">{ex.alvo_label}</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-3 tabular-nums shrink-0">
+                                <span className="text-[var(--text-muted)]">
+                                  {formatSmart(ex.quantidade_realizada)} {tradeParaExibir.ativo}
+                                </span>
+                                <span className="text-[var(--text-main)]">
+                                  @${formatSmart(ex.preco_saida)}
+                                </span>
+                                <span className={ex.pnl_realizado_usd >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                                  {ex.pnl_realizado_usd >= 0 ? '+' : '-'}${Math.abs(ex.pnl_realizado_usd).toFixed(2)}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {(() => {
+                      const entryHistory = parseTradeEntryHistory(origTradeDetail?.notas);
+                      if (entryHistory.length <= 1) return null;
+
+                      return (
+                        <div className="p-3 bg-[var(--bg-surface-subtle)] rounded-lg border border-[var(--border-color)] space-y-2.5 text-[var(--text-main)]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs uppercase tracking-wider font-normal text-[var(--text-main)]">
+                              Histórico de Entradas (Preço Médio)
+                            </span>
+                            <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                              {entryHistory.length} entradas somadas
+                            </span>
+                          </div>
+                          <div className="divide-y divide-[var(--border-color)]/70">
+                            {entryHistory.map((entry, idx) => (
+                              <div key={idx} className="py-1.5 flex items-center justify-between gap-3 text-xs font-mono">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-[10px] text-[var(--text-muted)]">#{idx + 1}</span>
+                                  <span className="text-[11px] text-[var(--text-muted)] truncate">
+                                    {formatDateTimeDDMMAAHHMM(entry.data_hora)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-4 tabular-nums shrink-0">
+                                  <span className="text-[var(--text-muted)]">
+                                    {formatSmart(entry.quantidade)} {tradeParaExibir.ativo}
+                                  </span>
+                                  <span className="text-[var(--text-main)]">
+                                    @${formatSmart(entry.preco)}
+                                  </span>
+                                  <span className="text-[var(--text-muted)]">
+                                    ${entry.margem_usd.toFixed(2)}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="pt-1.5 border-t border-[var(--border-color)] flex items-center justify-between text-[11px] font-mono">
+                            <span className="text-[var(--text-muted)]">Preço Médio Consolidado</span>
+                            <span className="text-blue-500 font-medium">
+                              ${formatSmart(tradeParaExibir.cotacaoCompra)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
-                )}
+                  );
+                })()}
 
               </div>
             </div>
           </div>
         );
       })()}
+
+      {/* MODAL DE CONFIRMAÇÃO: EXCLUIR REGISTRO(S) */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-normal text-[var(--text-main)]">{deleteConfirm.title}</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">{deleteConfirm.subtitle}</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[var(--text-main)] leading-relaxed">
+              {deleteConfirm.message}
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm(null)}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-normal text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => executeDeleteIds(deleteConfirm.ids)}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

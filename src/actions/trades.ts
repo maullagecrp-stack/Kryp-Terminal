@@ -1,6 +1,11 @@
 "use server";
 
-import { supabase } from '../lib/supabase';
+import {
+  supabase,
+  isSupabaseReachable,
+  isSupabaseNetworkError,
+  markSupabaseOffline,
+} from '../lib/supabase';
 import { Trade, TradeStatus } from '../types';
 
 export interface CreateTradeInput {
@@ -22,6 +27,7 @@ export interface CreateTradeInput {
   notas: string;
   moeda_taxa: string;
   quantidade_taxa: number;
+  alavancagem?: number;
 }
 
 export interface DashboardMetrics {
@@ -33,13 +39,59 @@ export interface DashboardMetrics {
   totalNetWorth: number;
 }
 
+const normalizeLeverage = (val?: number | string | null): number => {
+  const num = Number(val);
+  return Number.isFinite(num) && num > 1 ? num : 1;
+};
+
+const buildLocalTrade = (id: string, input: CreateTradeInput): Trade => ({
+  id,
+  data_hora: input.data_hora || new Date().toISOString(),
+  exchange: input.exchange || 'Binance',
+  moeda: input.moeda.toUpperCase().trim(),
+  preco_compra: Number(input.preco_compra),
+  quantidade: Number(input.quantidade),
+  taxa_corretora_usd: Number(input.taxa_corretora_usd || 0),
+  stop_loss: input.stop_loss ? Number(input.stop_loss) : null,
+  alvo_1: input.alvo_1 !== null ? Number(input.alvo_1) : null,
+  alvo_2: input.alvo_2 ? Number(input.alvo_2) : null,
+  alvo_3: input.alvo_3 ? Number(input.alvo_3) : null,
+  alvo_4: input.alvo_4 ? Number(input.alvo_4) : null,
+  alvo_5: input.alvo_5 ? Number(input.alvo_5) : null,
+  alvo_6: input.alvo_6 ? Number(input.alvo_6) : null,
+  status: 'Aberto' as TradeStatus,
+  pnl_realizado: 0,
+  tipo_operacao: input.tipo_operacao || 'Long',
+  estrategia: input.estrategia,
+  notas: input.notas || '',
+  moeda_taxa: input.moeda_taxa || 'USDT',
+  quantidade_taxa: Number(input.quantidade_taxa || 0),
+  alavancagem: normalizeLeverage(input.alavancagem),
+});
+
+async function getSafeUserId(): Promise<string | null> {
+  if (!isSupabaseReachable()) return null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error && isSupabaseNetworkError(error)) {
+      markSupabaseOffline();
+      return null;
+    }
+    return data?.user?.id || null;
+  } catch (err) {
+    if (isSupabaseNetworkError(err)) {
+      markSupabaseOffline();
+    }
+    return null;
+  }
+}
+
 /**
  * Cria ou insere uma nova operação de trade no Supabase.
  * Trata os alvos vazios como null e grava o custo calculado da taxa.
  */
 export async function createTrade(input: CreateTradeInput): Promise<{ data: Trade | null; error: string | null }> {
   try {
-    // 1. Validando campos obrigatórios
     if (!input.moeda.trim()) {
       return { data: null, error: 'Ticker/Ativo da operação é obrigatório.' };
     }
@@ -49,13 +101,19 @@ export async function createTrade(input: CreateTradeInput): Promise<{ data: Trad
     if (input.quantidade <= 0) {
       return { data: null, error: 'A quantidade deve ser maior que zero.' };
     }
-    // 2. Tenta pegar o ID do usuário conectado para respeitar a política de RLS se estiver ativo
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData?.user?.id || null;
 
-    // 3. Monta o payload exato mapeando os nulos
+    const fallbackId = Math.random().toString(36).substring(2, 15) + '-' + Date.now();
+    if (!isSupabaseReachable()) {
+      return { data: buildLocalTrade(fallbackId, input), error: null };
+    }
+
+    const userId = await getSafeUserId();
+    if (!isSupabaseReachable()) {
+      return { data: buildLocalTrade(fallbackId, input), error: null };
+    }
+
     const insertPayload: any = {
-      user_id: userId, // Vincula com Supabase Auth
+      user_id: userId,
       data_hora: input.data_hora,
       exchange: input.exchange,
       moeda: input.moeda.toUpperCase().trim(),
@@ -75,7 +133,8 @@ export async function createTrade(input: CreateTradeInput): Promise<{ data: Trad
       estrategia: input.estrategia,
       notas: input.notas || '',
       moeda_taxa: input.moeda_taxa || 'USDT',
-      quantidade_taxa: Number(input.quantidade_taxa || 0)
+      quantidade_taxa: Number(input.quantidade_taxa || 0),
+      alavancagem: normalizeLeverage(input.alavancagem),
     };
 
     let { data, error } = await supabase
@@ -85,8 +144,11 @@ export async function createTrade(input: CreateTradeInput): Promise<{ data: Trad
       .maybeSingle();
 
     if (error) {
-      console.warn('Falha no insert de trade completo, tentando colunas padrao SQL:', error);
-      
+      if (isSupabaseNetworkError(error)) {
+        markSupabaseOffline();
+        return { data: buildLocalTrade(fallbackId, input), error: null };
+      }
+
       const standardPayload = {
         user_id: userId,
         data_hora: insertPayload.data_hora,
@@ -103,7 +165,7 @@ export async function createTrade(input: CreateTradeInput): Promise<{ data: Trad
         alvo_5: insertPayload.alvo_5,
         alvo_6: insertPayload.alvo_6,
         status: insertPayload.status,
-        pnl_realizado: insertPayload.pnl_realizado
+        pnl_realizado: insertPayload.pnl_realizado,
       };
 
       const secondTry = await supabase
@@ -113,39 +175,33 @@ export async function createTrade(input: CreateTradeInput): Promise<{ data: Trad
         .maybeSingle();
 
       if (secondTry.error) {
-        throw secondTry.error;
+        if (isSupabaseNetworkError(secondTry.error)) {
+          markSupabaseOffline();
+        }
+        return { data: buildLocalTrade(fallbackId, input), error: null };
       }
-      data = secondTry.data;
+      data = secondTry.data
+        ? {
+            ...secondTry.data,
+            tipo_operacao: insertPayload.tipo_operacao,
+            estrategia: insertPayload.estrategia,
+            notas: insertPayload.notas,
+            moeda_taxa: insertPayload.moeda_taxa,
+            quantidade_taxa: insertPayload.quantidade_taxa,
+            alavancagem: insertPayload.alavancagem,
+          }
+        : null;
     }
 
     return { data: (data || insertPayload) as Trade, error: null };
   } catch (err: any) {
-    console.error('Erro ao registrar trade no Supabase:', err);
-    // Fallback local: Gera ID e retorna sucesso local para salvar no localStorage
-    const localTrade: Trade = {
-      id: Math.random().toString(36).substring(2, 15) + '-' + Date.now(),
-      data_hora: input.data_hora || new Date().toISOString(),
-      exchange: input.exchange || 'Binance',
-      moeda: input.moeda.toUpperCase().trim(),
-      preco_compra: Number(input.preco_compra),
-      quantidade: Number(input.quantidade),
-      taxa_corretora_usd: Number(input.taxa_corretora_usd || 0),
-      stop_loss: input.stop_loss ? Number(input.stop_loss) : null,
-      alvo_1: input.alvo_1 !== null ? Number(input.alvo_1) : null,
-      alvo_2: input.alvo_2 ? Number(input.alvo_2) : null,
-      alvo_3: input.alvo_3 ? Number(input.alvo_3) : null,
-      alvo_4: input.alvo_4 ? Number(input.alvo_4) : null,
-      alvo_5: input.alvo_5 ? Number(input.alvo_5) : null,
-      alvo_6: input.alvo_6 ? Number(input.alvo_6) : null,
-      status: 'Aberto' as TradeStatus,
-      pnl_realizado: 0,
-      tipo_operacao: input.tipo_operacao || 'Long',
-      estrategia: input.estrategia,
-      notas: input.notas || '',
-      moeda_taxa: input.moeda_taxa || 'USDT',
-      quantidade_taxa: Number(input.quantidade_taxa || 0)
-    };
-    return { data: localTrade, error: null };
+    if (isSupabaseNetworkError(err)) {
+      markSupabaseOffline();
+    } else {
+      console.warn('Sincronização remota de trade indisponível, salvo localmente:', err);
+    }
+    const fallbackId = Math.random().toString(36).substring(2, 15) + '-' + Date.now();
+    return { data: buildLocalTrade(fallbackId, input), error: null };
   }
 }
 
@@ -154,11 +210,28 @@ export async function createTrade(input: CreateTradeInput): Promise<{ data: Trad
  */
 export async function getDashboardMetrics(): Promise<{ data: DashboardMetrics | null; error: string | null }> {
   try {
+    if (!isSupabaseReachable()) {
+      return {
+        data: {
+          totalInvestido: 0,
+          pnlRealizado: 0,
+          winRate: 0,
+          tradesAtivosCount: 0,
+          totalTradesCount: 0,
+          totalNetWorth: 0,
+        },
+        error: null,
+      };
+    }
+
     const { data: tradesList, error } = await supabase
       .from('trades')
       .select('status, preco_compra, quantidade, pnl_realizado, taxa_corretora_usd');
 
     if (error) {
+      if (isSupabaseNetworkError(error)) {
+        markSupabaseOffline();
+      }
       throw error;
     }
 
@@ -178,10 +251,9 @@ export async function getDashboardMetrics(): Promise<{ data: DashboardMetrics | 
 
       if (trade.status === 'Aberto') {
         tradesAtivosCount++;
-        totalInvestido += (precoCompra * quantidade);
+        totalInvestido += precoCompra * quantidade;
       } else {
         totalClosedTrades++;
-        // PNL Realized: descontar o taxa_corretora_usd do lucro líquido
         const netPnl = pnlRealizadoValue - taxaUsd;
         pnlRealizado += netPnl;
 
@@ -191,8 +263,8 @@ export async function getDashboardMetrics(): Promise<{ data: DashboardMetrics | 
       }
     });
 
-    const winRate = totalClosedTrades > 0 
-      ? Number(((closedTradesWithGain / totalClosedTrades) * 100).toFixed(1)) 
+    const winRate = totalClosedTrades > 0
+      ? Number(((closedTradesWithGain / totalClosedTrades) * 100).toFixed(1))
       : 0;
 
     const totalNetWorth = totalInvestido + pnlRealizado;
@@ -204,13 +276,17 @@ export async function getDashboardMetrics(): Promise<{ data: DashboardMetrics | 
         winRate,
         tradesAtivosCount,
         totalTradesCount: trades.length,
-        totalNetWorth: Number(totalNetWorth.toFixed(4))
+        totalNetWorth: Number(totalNetWorth.toFixed(4)),
       },
-      error: null
+      error: null,
     };
   } catch (err: any) {
-    console.error('Erro ao carregar métricas consolidadas:', err);
-    return { data: null, error: err.message || 'Erro inesperado ao consolidar métricas.' };
+    if (isSupabaseNetworkError(err)) {
+      markSupabaseOffline();
+      return { data: null, error: 'Modo offline ativo: dados mantidos localmente.' };
+    }
+    console.warn('Falha ao carregar métricas consolidadas do Supabase:', err);
+    return { data: null, error: err?.message || 'Erro inesperado ao consolidar métricas.' };
   }
 }
 
@@ -224,10 +300,15 @@ export async function importTradesCSV(tradesArray: any[]): Promise<{ count: numb
       return { count: 0, error: 'A lista de trades fornecida está vazia.' };
     }
 
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData?.user?.id || null;
+    if (!isSupabaseReachable()) {
+      return { count: tradesArray.length, error: null };
+    }
 
-    // Mapeia o array bruto de objetos para garantir conformidade
+    const userId = await getSafeUserId();
+    if (!isSupabaseReachable()) {
+      return { count: tradesArray.length, error: null };
+    }
+
     const mappedTrades = tradesArray.map((row) => ({
       user_id: userId,
       data_hora: row.data_hora || new Date().toISOString(),
@@ -249,19 +330,21 @@ export async function importTradesCSV(tradesArray: any[]): Promise<{ count: numb
       estrategia: row.estrategia || 'Price Action',
       notas: row.notas || '',
       moeda_taxa: row.moeda_taxa || 'USDT',
-      quantidade_taxa: Number(row.quantidade_taxa || 0)
+      quantidade_taxa: Number(row.quantidade_taxa || 0),
+      alavancagem: normalizeLeverage(row.alavancagem),
     }));
 
-    // Tentativa 1: Inserir com todas as colunas
     let { data, error } = await supabase
       .from('trades')
       .insert(mappedTrades)
       .select();
 
     if (error) {
-      console.warn('Falha no insert de trades completo, tentando apenas colunas padrao SQL:', error);
-      
-      // Tentativa 2: Filtrar apenas as colunas padrão que existem no DBBlueprint.tsx
+      if (isSupabaseNetworkError(error)) {
+        markSupabaseOffline();
+        return { count: tradesArray.length, error: null };
+      }
+
       const standardTrades = mappedTrades.map((t) => ({
         user_id: t.user_id,
         data_hora: t.data_hora,
@@ -278,7 +361,7 @@ export async function importTradesCSV(tradesArray: any[]): Promise<{ count: numb
         alvo_5: t.alvo_5,
         alvo_6: t.alvo_6,
         status: t.status,
-        pnl_realizado: t.pnl_realizado
+        pnl_realizado: t.pnl_realizado,
       }));
 
       const secondTry = await supabase
@@ -287,15 +370,24 @@ export async function importTradesCSV(tradesArray: any[]): Promise<{ count: numb
         .select();
 
       if (secondTry.error) {
-        throw secondTry.error;
+        if (isSupabaseNetworkError(secondTry.error)) {
+          markSupabaseOffline();
+        }
+        return { count: tradesArray.length, error: null };
       }
       data = secondTry.data;
     }
 
-    return { count: data ? data.length : mappedTrades.length, error: null };
+    return {
+      count: Array.isArray(data) && data.length > 0 ? data.length : mappedTrades.length,
+      error: null,
+    };
   } catch (err: any) {
-    console.error('Erro ao realizar o bulk insert de trades:', err);
-    // Fallback absoluto: Retorna sucesso com contagem para salvar no localStorage sem falhar a UI
+    if (isSupabaseNetworkError(err)) {
+      markSupabaseOffline();
+    } else {
+      console.warn('Sincronização remota em lote indisponível, salvo localmente:', err);
+    }
     return { count: tradesArray.length, error: null };
   }
 }
@@ -319,36 +411,14 @@ export async function updateTrade(id: string, input: CreateTradeInput): Promise<
     }
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-    if (!isUuid) {
-      // Retorna sucesso local simulado para evitar erros de validação de UUID no Postgres (ex: IDs com prefixo 'mock-')
-      const localTrade: Trade = {
-        id,
-        data_hora: input.data_hora || new Date().toISOString(),
-        exchange: input.exchange || 'Binance',
-        moeda: input.moeda.toUpperCase().trim(),
-        preco_compra: Number(input.preco_compra),
-        quantidade: Number(input.quantidade),
-        taxa_corretora_usd: Number(input.taxa_corretora_usd || 0),
-        stop_loss: input.stop_loss ? Number(input.stop_loss) : null,
-        alvo_1: input.alvo_1 !== null ? Number(input.alvo_1) : null,
-        alvo_2: input.alvo_2 ? Number(input.alvo_2) : null,
-        alvo_3: input.alvo_3 ? Number(input.alvo_3) : null,
-        alvo_4: input.alvo_4 ? Number(input.alvo_4) : null,
-        alvo_5: input.alvo_5 ? Number(input.alvo_5) : null,
-        alvo_6: input.alvo_6 ? Number(input.alvo_6) : null,
-        status: 'Aberto' as TradeStatus,
-        pnl_realizado: 0,
-        tipo_operacao: input.tipo_operacao || 'Long',
-        estrategia: input.estrategia,
-        notas: input.notas || '',
-        moeda_taxa: input.moeda_taxa || 'USDT',
-        quantidade_taxa: Number(input.quantidade_taxa || 0)
-      };
-      return { data: localTrade, error: null };
+    if (!isUuid || !isSupabaseReachable()) {
+      return { data: buildLocalTrade(id, input), error: null };
     }
 
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData?.user?.id || null;
+    const userId = await getSafeUserId();
+    if (!isSupabaseReachable()) {
+      return { data: buildLocalTrade(id, input), error: null };
+    }
 
     const updatePayload: any = {
       user_id: userId,
@@ -369,7 +439,8 @@ export async function updateTrade(id: string, input: CreateTradeInput): Promise<
       estrategia: input.estrategia,
       notas: input.notas || '',
       moeda_taxa: input.moeda_taxa || 'USDT',
-      quantidade_taxa: Number(input.quantidade_taxa || 0)
+      quantidade_taxa: Number(input.quantidade_taxa || 0),
+      alavancagem: normalizeLeverage(input.alavancagem),
     };
 
     let { data, error } = await supabase
@@ -380,7 +451,10 @@ export async function updateTrade(id: string, input: CreateTradeInput): Promise<
       .maybeSingle();
 
     if (error) {
-      console.warn('Falha na atualização de trade completo, tentando apenas colunas padrao SQL:', error);
+      if (isSupabaseNetworkError(error)) {
+        markSupabaseOffline();
+        return { data: buildLocalTrade(id, input), error: null };
+      }
 
       const standardPayload = {
         user_id: userId,
@@ -396,7 +470,7 @@ export async function updateTrade(id: string, input: CreateTradeInput): Promise<
         alvo_3: updatePayload.alvo_3,
         alvo_4: updatePayload.alvo_4,
         alvo_5: updatePayload.alvo_5,
-        alvo_6: updatePayload.alvo_6
+        alvo_6: updatePayload.alvo_6,
       };
 
       const secondTry = await supabase
@@ -407,39 +481,33 @@ export async function updateTrade(id: string, input: CreateTradeInput): Promise<
         .maybeSingle();
 
       if (secondTry.error) {
-        throw secondTry.error;
+        if (isSupabaseNetworkError(secondTry.error)) {
+          markSupabaseOffline();
+        }
+        return { data: buildLocalTrade(id, input), error: null };
       }
-      data = secondTry.data;
+      data = secondTry.data
+        ? {
+            ...secondTry.data,
+            tipo_operacao: updatePayload.tipo_operacao,
+            estrategia: updatePayload.estrategia,
+            notas: updatePayload.notas,
+            moeda_taxa: updatePayload.moeda_taxa,
+            quantidade_taxa: updatePayload.quantidade_taxa,
+            alavancagem: updatePayload.alavancagem,
+          }
+        : null;
     }
 
     return { data: (data || { id, ...updatePayload }) as Trade, error: null };
   } catch (err: any) {
-    console.error('Erro ao atualizar trade no Supabase:', err);
-    // Fallback local para sincronização offline
-    const localTrade: Trade = {
-      id,
-      data_hora: input.data_hora || new Date().toISOString(),
-      exchange: input.exchange || 'Binance',
-      moeda: input.moeda.toUpperCase().trim(),
-      preco_compra: Number(input.preco_compra),
-      quantidade: Number(input.quantidade),
-      taxa_corretora_usd: Number(input.taxa_corretora_usd || 0),
-      stop_loss: input.stop_loss ? Number(input.stop_loss) : null,
-      alvo_1: input.alvo_1 !== null ? Number(input.alvo_1) : null,
-      alvo_2: input.alvo_2 ? Number(input.alvo_2) : null,
-      alvo_3: input.alvo_3 ? Number(input.alvo_3) : null,
-      alvo_4: input.alvo_4 ? Number(input.alvo_4) : null,
-      alvo_5: input.alvo_5 ? Number(input.alvo_5) : null,
-      alvo_6: input.alvo_6 ? Number(input.alvo_6) : null,
-      status: 'Aberto' as TradeStatus,
-      pnl_realizado: 0,
-      tipo_operacao: input.tipo_operacao || 'Long',
-      estrategia: input.estrategia,
-      notas: input.notas || '',
-      moeda_taxa: input.moeda_taxa || 'USDT',
-      quantidade_taxa: Number(input.quantidade_taxa || 0)
-    };
-    return { data: localTrade, error: null };
+    if (isSupabaseNetworkError(err)) {
+      markSupabaseOffline();
+    } else {
+      console.warn('Sincronização remota de atualização indisponível, mantido localmente:', err);
+    }
+    return { data: buildLocalTrade(id, input), error: null };
   }
 }
+
 

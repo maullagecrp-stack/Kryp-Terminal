@@ -16,26 +16,72 @@ const supabaseAnonKey =
 // Simple validation function for URL to avoid invalid URL errors
 const isValidUrl = (url: string) => {
   if (!url) return false;
-  if (url.includes('your-supabase-url-here') || url.includes('placeholder')) return false;
+  const lower = url.toLowerCase();
+  if (
+    lower.includes('your-supabase-url-here') ||
+    lower.includes('placeholder') ||
+    lower.includes('my_supabase')
+  ) {
+    return false;
+  }
   try {
-    new URL(url);
-    return true;
-  } catch (e) {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
     return false;
   }
 };
 
-const hasValidCredentials = isValidUrl(supabaseUrl) && supabaseAnonKey && !supabaseAnonKey.includes('your-supabase-anon-key-here');
+const hasValidCredentials = Boolean(
+  isValidUrl(supabaseUrl) &&
+  supabaseAnonKey &&
+  !supabaseAnonKey.toLowerCase().includes('your-supabase-anon-key-here') &&
+  !supabaseAnonKey.toLowerCase().includes('placeholder')
+);
+
+export const isSupabaseConfigured = hasValidCredentials;
+
+let supabaseOfflineUntil = 0;
+
+export const isSupabaseReachable = (): boolean => {
+  if (!hasValidCredentials) return false;
+  return Date.now() >= supabaseOfflineUntil;
+};
+
+export const markSupabaseOffline = (cooldownMs = 60_000): void => {
+  supabaseOfflineUntil = Date.now() + cooldownMs;
+};
+
+export const isSupabaseNetworkError = (err: unknown): boolean => {
+  if (!err) return false;
+  if (err instanceof TypeError) return true;
+  const anyErr = err as Record<string, unknown>;
+  const text = [
+    typeof err === 'string' ? err : '',
+    typeof anyErr.message === 'string' ? anyErr.message : '',
+    typeof anyErr.details === 'string' ? anyErr.details : '',
+    typeof anyErr.name === 'string' ? anyErr.name : '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  return (
+    text.includes('failed to fetch') ||
+    text.includes('networkerror') ||
+    text.includes('network request failed') ||
+    text.includes('load failed') ||
+    text.includes('authretryablefetcherror') ||
+    text.includes('err_failed') ||
+    text.includes('err_name_not_resolved') ||
+    text.includes('econnrefused')
+  );
+};
 
 // Helper mock to avoid crashing the app when Supabase is not configured
 const createMockSupabase = () => {
-  console.warn(
-    'AVISO: Credenciais do Supabase não configuradas ou inválidas no ambiente. O sistema funcionará no modo offline (localStorage).'
-  );
-  
   const dummyResult = { data: null, error: null };
   
-  const fromMock = (table: string) => {
+  const fromMock = (_table: string) => {
     const chain = {
       select: () => chain,
       insert: () => chain,
@@ -67,3 +113,4 @@ const createMockSupabase = () => {
 export const supabase = hasValidCredentials 
   ? createClient(supabaseUrl, supabaseAnonKey) 
   : createMockSupabase();
+

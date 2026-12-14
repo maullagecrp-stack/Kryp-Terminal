@@ -33,8 +33,8 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
 
   // Custom function to download the template
   const handleDownloadTemplate = () => {
-    const headers = 'data_hora,exchange,moeda,preco_compra,quantidade,taxa_corretora_usd,stop_loss,alvo_1,alvo_2,alvo_3,alvo_4,alvo_5,alvo_6,status,pnl_realizado,tipo_operacao,estrategia,notas,moeda_taxa,quantidade_taxa';
-    const exampleValue = '2026-06-14T12:00:00Z,Binance,BTC,67500.00,0.5,15.50,64000.00,69000.00,71000.00,,,,Aberto,0,Long,Price Action,Entrada em suporte,USDT,15.5';
+    const headers = 'data_hora,exchange,moeda,preco_compra,quantidade,alavancagem,taxa_corretora_usd,stop_loss,alvo_1,alvo_2,alvo_3,alvo_4,alvo_5,alvo_6,status,pnl_realizado,tipo_operacao,estrategia,notas,moeda_taxa,quantidade_taxa';
+    const exampleValue = '2026-06-14T12:00:00Z,Binance,BTC,67500.00,0.5,1,15.50,64000.00,69000.00,71000.00,,,,Aberto,0,Long,Price Action,Entrada em suporte,USDT,15.5';
     
     const csvContent = "data:text/csv;charset=utf-8," + headers + "\n" + exampleValue;
     const encodedUri = encodeURI(csvContent);
@@ -147,6 +147,8 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
         const notas = getVal(['notas', 'notes', 'comment']) || '';
         const moedaTaxa = getVal(['moeda_taxa', 'fee_coin', 'feecoin']) || 'USDT';
         const quantidadeTaxa = parseFloat(getVal(['quantidade_taxa', 'fee', 'fee_amount']) || '0');
+        const alavancagemRaw = parseFloat(getVal(['alavancagem', 'leverage', 'multiplicador']) || '1');
+        const alavancagem = !isNaN(alavancagemRaw) && alavancagemRaw > 1 ? alavancagemRaw : 1;
 
         parsedList.push({
           data_hora: dataHora,
@@ -168,7 +170,8 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
           estrategia,
           notas,
           moeda_taxa: moedaTaxa,
-          quantidade_taxa: isNaN(quantidadeTaxa) ? 0 : quantidadeTaxa
+          quantidade_taxa: isNaN(quantidadeTaxa) ? 0 : quantidadeTaxa,
+          alavancagem,
         });
       }
 
@@ -262,38 +265,38 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none font-sans">
       
       {/* Modal Container */}
       <div 
-        className="w-full max-w-2xl bg-[#0c0c0e] border border-zinc-800 rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[85vh] font-mono text-zinc-300"
+        className="w-full max-w-2xl bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] text-[var(--text-main)]"
         id="csv-importer-modal"
       >
         
         {/* Header bar */}
-        <div className="flex items-center justify-between p-4 bg-zinc-950 border-b border-zinc-850">
+        <div className="flex items-center justify-between p-4 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-green-500" />
-            <h3 className="text-xs font-extrabold uppercase tracking-widest text-zinc-100">
-              Importação Massiva de Trades
+            <FileSpreadsheet className="w-5 h-5 text-emerald-500" />
+            <h3 className="text-xs font-normal text-[var(--text-main)]">
+              Importar Operações via CSV
             </h3>
           </div>
           <button 
             onClick={onClose}
-            className="p-1 text-zinc-500 hover:text-white hover:bg-zinc-900 rounded transition-colors cursor-pointer"
+            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Main body/container */}
-        <div className="flex-1 p-5 overflow-y-auto space-y-4">
+        <div className="flex-1 p-5 overflow-y-auto space-y-4 text-xs">
           
           {error && (
-            <div className="bg-red-950/20 border border-red-900/35 p-3 rounded flex gap-2.5 text-red-400 text-[11px] leading-relaxed">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+            <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex gap-2.5 text-rose-500 text-xs leading-relaxed">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
               <div>
-                <strong className="block mb-0.5">Falha no Processamento:</strong>
+                <strong className="block mb-0.5">Falha no processamento:</strong>
                 {error}
               </div>
             </div>
@@ -302,8 +305,8 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
           {previewTrades.length === 0 ? (
             /* Drag anddrop zone */
             <div className="space-y-4">
-              <p className="text-[10px] text-zinc-500 leading-relaxed uppercase tracking-wider">
-                Utilize este utilitário para importar seu histórico do robô ou da corretora. O terminal aceita o cabeçalhos da Binance ou de nosso template customizado.
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                Importe seu histórico de operações. O sistema aceita o formato padrão da Binance ou o modelo simplificado do aplicativo.
               </p>
 
               <div
@@ -312,52 +315,52 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                 onDragLeave={handleDrag}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-lg p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-3 ${
+                className={`border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-3 ${
                   isDragActive 
-                    ? 'border-green-500 bg-green-500/5' 
-                    : 'border-zinc-800 hover:border-zinc-700 bg-zinc-950/25 hover:bg-zinc-950/45'
+                    ? 'border-emerald-500 bg-emerald-500/5' 
+                    : 'border-[var(--border-color)] hover:border-emerald-500/50 bg-[var(--bg-surface-subtle)]/50 hover:bg-[var(--bg-surface-subtle)]'
                 }`}
               >
                 <input 
-                  type="file"
+                  type="file" 
                   ref={fileInputRef}
                   accept=".csv"
                   onChange={handleFileChange}
                   className="hidden"
                 />
                 
-                <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-400">
-                  <Upload className="w-5 h-5 text-green-500" />
+                <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-full text-[var(--text-muted)] shadow-xs">
+                  <Upload className="w-5 h-5 text-emerald-500" />
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-zinc-200">
-                    Arraste seu arquivo .CSV aqui ou clique para buscar
+                  <p className="text-xs font-normal text-[var(--text-main)]">
+                    Arraste o arquivo .CSV aqui ou clique para selecionar
                   </p>
-                  <p className="text-[9px] text-zinc-550">
-                    Limite recomendado de até 1.000 linhas por lote de inserção.
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Suporta até 1.000 linhas por importação.
                   </p>
                 </div>
               </div>
 
               {/* Utility template info panel */}
-              <div className="bg-[#0f0f12] border border-zinc-900 rounded p-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-                <div className="space-y-1">
-                  <h4 className="text-[10px] font-bold text-zinc-200 uppercase tracking-widest flex items-center gap-1.5">
-                    <Database className="w-3.5 h-3.5 text-zinc-500" />
-                    Template Base do Terminal
+              <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                <div className="space-y-0.5">
+                  <h4 className="text-xs font-normal text-[var(--text-main)] flex items-center gap-1.5">
+                    <Database className="w-3.5 h-3.5 text-emerald-500" />
+                    Modelo Padronizado CSV
                   </h4>
-                  <p className="text-[9px] text-zinc-500">
-                    Baixe nossa tabela base com todos os campos estruturados de alvos e paradas padrão.
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Baixe a planilha modelo com os campos pré-configurados.
                   </p>
                 </div>
 
                 <button
                   onClick={handleDownloadTemplate}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[9px] font-bold border border-zinc-800 hover:border-zinc-700 hover:text-white bg-zinc-950/50 rounded transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-normal border border-[var(--border-color)] hover:bg-[var(--bg-surface)] text-[var(--text-main)] rounded-lg transition-colors cursor-pointer shadow-xs shrink-0"
                 >
-                  <Download className="w-3.5 h-3.5 text-green-500" />
-                  BAIXAR TEMPLATE
+                  <Download className="w-3.5 h-3.5 text-emerald-500" />
+                  Baixar Modelo
                 </button>
               </div>
             </div>
@@ -366,66 +369,66 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
             <div className="space-y-4">
               
               {/* Summary panel */}
-              <div className="bg-zinc-950/55 p-3 rounded border border-zinc-850 flex items-center justify-between">
-                <div className="space-y-1">
-                  <div className="text-[9px] uppercase font-bold text-zinc-550">Resumo de Registros</div>
-                  <div className="text-zinc-200 text-[11px] font-bold">
-                    Encontramos <span className="text-green-400 font-extrabold">{previewTrades.length}</span> operações válidas.
+              <div className="bg-[var(--bg-surface-subtle)] p-3.5 rounded-xl border border-[var(--border-color)] flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <div className="text-[10px] uppercase font-normal text-[var(--text-muted)]">Resumo da Leitura</div>
+                  <div className="text-[var(--text-main)] text-xs font-normal">
+                    Encontradas <span className="text-emerald-500 font-bold">{previewTrades.length}</span> operações válidas.
                   </div>
                 </div>
 
                 <div className="flex gap-2">
                   <button
                     onClick={handleClearPreview}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 border border-red-950 bg-red-950/10 hover:bg-red-950/20 text-red-400 font-bold rounded text-[9px]"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 font-normal rounded-lg text-xs cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    DESCARTAR
+                    Descartar
                   </button>
                 </div>
               </div>
 
               {/* Preview table (Top 5 items high density render) */}
               <div className="space-y-2">
-                <h4 className="text-[9px] font-extrabold uppercase tracking-widest text-zinc-400 flex items-center gap-1">
-                  <Check className="w-3 h-3 text-green-500" />
-                  Visualização das Primeiras Margens Importadas (Máx. 5)
+                <h4 className="text-[11px] font-normal text-[var(--text-muted)] flex items-center gap-1">
+                  <Check className="w-3 h-3 text-emerald-500" />
+                  Pré-visualização (Primeiros 5 registros)
                 </h4>
 
-                <div className="border border-zinc-900 rounded overflow-hidden divide-y divide-zinc-900 max-h-[220px] overflow-y-auto">
+                <div className="border border-[var(--border-color)] rounded-xl overflow-hidden divide-y divide-[var(--border-color)] max-h-[220px] overflow-y-auto">
                   {previewTrades.slice(0, 5).map((t, idx) => {
                     const isLong = t.tipo_operacao === 'Long';
                     const hasGain = t.status === 'Fechado_Gain' || t.pnl_realizado > 0;
                     return (
-                      <div key={idx} className="p-2.5 bg-[#0a0a0c] flex items-center justify-between gap-4 text-[10px]">
+                      <div key={idx} className="p-2.5 bg-[var(--bg-surface)] flex items-center justify-between gap-4 text-xs">
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-zinc-500 font-bold">{idx + 1}.</span>
-                            <span className={`px-1 rounded-sm text-[8px] font-extrabold ${
-                              isLong ? 'bg-green-950/30 text-green-400 border border-green-900/40' : 'bg-red-950/30 text-red-400 border border-red-900/40'
+                            <span className="text-[var(--text-muted)] font-mono text-[10px]">{idx + 1}.</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-normal ${
+                              isLong ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
                             }`}>
                               {t.tipo_operacao}
                             </span>
-                            <strong className="text-zinc-200">{t.moeda}</strong>
-                            <span className="text-zinc-650 text-[9px]">{t.exchange}</span>
+                            <strong className="text-[var(--text-main)]">{t.moeda}</strong>
+                            <span className="text-[var(--text-muted)] text-[10px]">{t.exchange}</span>
                           </div>
                           
-                          <div className="text-[9px] text-zinc-500 font-mono">
-                            Preço: <strong className="text-zinc-300">${t.preco_compra.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong> | Qtd: <strong className="text-zinc-300">{t.quantidade}</strong>
+                          <div className="text-[11px] text-[var(--text-muted)] font-mono">
+                            Preço: <strong className="text-[var(--text-main)]">${t.preco_compra.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong> | Qtd: <strong className="text-[var(--text-main)]">{t.quantidade}</strong>
                           </div>
                         </div>
 
-                        <div className="text-right space-y-0.5">
-                          <span className={`px-1.5 py-0.2 rounded-sm text-[8px] font-bold ${
+                        <div className="text-right space-y-0.5 font-mono">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-normal ${
                             t.status === 'Aberto' 
-                              ? 'bg-zinc-805 text-zinc-400 bg-zinc-900 border border-zinc-800'
-                              : hasGain ? 'bg-emerald-950 text-emerald-400' : 'bg-red-950 text-red-200'
+                              ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border border-[var(--border-color)]'
+                              : hasGain ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
                           }`}>
                             {t.status}
                           </span>
                           
-                          <div className={`text-[10px] font-extrabold font-mono ${
-                            t.pnl_realizado > 0 ? 'text-emerald-400' : t.pnl_realizado < 0 ? 'text-red-400' : 'text-zinc-550'
+                          <div className={`text-xs font-normal ${
+                            t.pnl_realizado > 0 ? 'text-emerald-500' : t.pnl_realizado < 0 ? 'text-rose-500' : 'text-[var(--text-muted)]'
                           }`}>
                             {t.pnl_realizado > 0 ? '+' : ''}${t.pnl_realizado.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </div>
@@ -442,35 +445,35 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
         </div>
 
         {/* Modal Action footer */}
-        <div className="p-4 bg-zinc-950 border-t border-zinc-850 flex items-center justify-between shrink-0">
-          <span className="text-[9px] text-zinc-550 uppercase tracking-widest font-mono">
-            KRYP TERMINAL CSV Engine 1.0
+        <div className="p-4 bg-[var(--bg-surface-subtle)] border-t border-[var(--border-color)] flex items-center justify-between shrink-0">
+          <span className="text-[11px] text-[var(--text-muted)]">
+            Importador CSV
           </span>
 
           <div className="flex gap-2">
             <button
               onClick={onClose}
               disabled={loading}
-              className="px-3.5 py-1.5 border border-zinc-800 hover:border-zinc-700 font-bold rounded text-[10px] transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal rounded-lg text-xs transition-colors cursor-pointer"
             >
-              FECHAR
+              Fechar
             </button>
 
             {previewTrades.length > 0 && (
               <button
                 onClick={handleConfirmImport}
                 disabled={loading}
-                className="flex items-center gap-1.5 px-4 py-1.5 bg-zinc-100 text-black hover:bg-zinc-200 font-black rounded text-[10px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-normal rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
               >
                 {loading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    IMPORTANDO...
+                    Importando...
                   </>
                 ) : (
                   <>
-                    <Check className="w-3.5 h-3.5 font-bold" />
-                    ESTABELECER {previewTrades.length} REGISTROS
+                    <Check className="w-3.5 h-3.5 font-normal" />
+                    Confirmar {previewTrades.length} registros
                   </>
                 )}
               </button>

@@ -2,6 +2,17 @@ export type TradeStatus = 'Aberto' | 'Fechado_Gain' | 'Fechado_Loss';
 
 export type InstituicaoTipo = 'CEX' | 'DEX' | 'Wallet' | 'Bank';
 
+export interface InstituicaoConta {
+  id: string;
+  nome_conta: string;
+  codigo_id?: string;
+  data_abertura?: string;
+  email?: string;
+  referencia?: string;
+  is_padrao?: boolean;
+  created_at: string;
+}
+
 export interface Instituicao {
   id: string;
   nome: string;
@@ -9,6 +20,56 @@ export interface Instituicao {
   cor_hex: string;
   created_at: string;
   native_coin?: string;
+  icone?: string; // ID do ícone pré-definido, nome do ícone lucide, ou URL de imagem
+  contas?: InstituicaoConta[];
+  // Credenciais de API
+  api_key?: string;
+  api_secret?: string;
+  passphrase?: string; // Senha / frase de acesso (OKX, KuCoin, Bitget)
+  ambiente?: 'Mainnet' | 'Testnet';
+  status_conexao?: 'Conectado' | 'Erro' | 'Não configurado';
+  ultimo_sync?: string;
+}
+
+export type ExchangeAccountCategory = 'all' | 'spot' | 'futures' | 'bots' | 'funding' | 'earn';
+
+export interface FetchedExchangeTrade {
+  id: string;
+  data_hora: string;
+  symbol: string;
+  moeda: string;
+  tipo: 'Compra' | 'Venda';
+  tipo_operacao: 'Long' | 'Short';
+  preco: number;
+  quantidade: number;
+  valor_total: number;
+  taxa_usd: number;
+  moeda_taxa?: string;
+  exchange: string;
+  status: 'Aberto' | 'Executado' | 'Parcial';
+  account_type?: 'Spot' | 'Futuros' | 'Bots' | 'Funding' | 'Earn';
+  leverage?: number;
+  pnl_estimado?: number;
+  preco_liquidacao?: number;
+  margem?: number;
+  estrategia_origem?: string;
+}
+
+export interface FetchedExchangeBalance {
+  id: string;
+  asset: string;
+  free: number;
+  locked: number;
+  total: number;
+  current_price: number;
+  usd_value: number;
+  exchange: string;
+  account_type: 'Spot' | 'Futuros' | 'Bots' | 'Funding' | 'Earn';
+  unrealized_pnl?: number;
+  leverage?: number;
+  liquidation_price?: number;
+  side?: 'Long' | 'Short';
+  margin?: number;
 }
 
 export type BrokerName = 
@@ -29,6 +90,11 @@ export interface BrokerAssetBalance {
   locked: number;
   total: number;
   usdValue: number;
+  precoMedio?: number;
+  valorInvestido?: number;
+  pnlUsd?: number;
+  pnlPercent?: number;
+  walletType?: 'Spot' | 'Earn' | 'Funding' | 'Consolidado';
 }
 
 export interface BrokerAccount {
@@ -75,6 +141,8 @@ export interface Trade {
   moeda_taxa?: string;
   quantidade_taxa?: number;
   trackPosicao?: number;
+  alavancagem?: number;
+  preco_saida?: number;
   conta_corretora_id?: string;
   conta_corretora_nome?: string;
 }
@@ -102,4 +170,19 @@ export interface Hold {
   created_at?: string;
   conta_corretora_id?: string;
   conta_corretora_nome?: string;
+  pnl_realizado?: number;
+  valor_posicao_reduzido?: number;
+  is_fecho?: boolean;
+  tipo_posicao?: 'Long' | 'Short';
+  ordem_sequencia?: number;
 }
+
+export interface PendingExitRequest {
+  alertId?: string;
+  tradeId: string;
+  triggerType: 'target' | 'stop_loss' | 'manual';
+  triggerPrice?: number;
+  targetLevel?: number;
+  isTerminalTarget?: boolean;
+}
+

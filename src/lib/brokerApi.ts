@@ -128,18 +128,18 @@ export async function signHmacSha256(secret: string, message: string): Promise<s
 export function getBinanceEndpoints(ambiente: 'Mainnet' | 'Testnet' = 'Mainnet', isFutures = false) {
   if (isFutures) {
     return {
-      primary: '/binance-fapi',
+      primary: ambiente === 'Testnet' ? '/api/proxy/binance-fapi-testnet' : '/api/proxy/binance-fapi',
       direct: ambiente === 'Testnet' ? 'https://testnet.binancefuture.com' : 'https://fapi.binance.com',
     };
   }
   if (ambiente === 'Testnet') {
     return {
-      primary: '/binance-testnet',
+      primary: '/api/proxy/binance-testnet',
       direct: 'https://testnet.binance.vision',
     };
   }
   return {
-    primary: '/binance-api',
+    primary: '/api/proxy/binance',
     direct: 'https://api.binance.com',
   };
 }
@@ -352,6 +352,79 @@ export async function testBrokerConnection(
 }
 
 /**
+ * Calcula o Preço Médio ponderado de compra na Binance para um ativo específico consultando ordens executadas
+ */
+export async function calculateBinanceAveragePrice(
+  account: BrokerAccount,
+  asset: string,
+  timeOffset: number = 0
+): Promise<{ precoMedio: number; totalQtyBought: number; totalCostUsd: number; tradesCount: number }> {
+  const upper = asset.toUpperCase().trim();
+  if (['USDT', 'USDC', 'FDUSD', 'BUSD', 'USD', 'DAI'].includes(upper)) {
+    return { precoMedio: 1.0, totalQtyBought: 0, totalCostUsd: 0, tradesCount: 0 };
+  }
+
+  const quotePairs = [`${upper}USDT`, `${upper}FDUSD`, `${upper}USDC`, `${upper}BUSD`, `${upper}BRL`];
+  let totalCostUsd = 0;
+  let totalQtyBought = 0;
+  let tradesCount = 0;
+
+  const endpoints = getBinanceEndpoints(account.ambiente, account.tipo_mercado === 'Futuros');
+  const path = account.tipo_mercado === 'Futuros' ? '/fapi/v1/userTrades' : '/api/v3/myTrades';
+
+  for (const symbol of quotePairs) {
+    try {
+      const timestamp = Date.now() + timeOffset;
+      const query = `symbol=${symbol}&limit=500&timestamp=${timestamp}&recvWindow=60000`;
+      const signature = await signHmacSha256(account.api_secret, query);
+      const url = `${endpoints.primary}${path}?${query}&signature=${signature}`;
+
+      let res = await fetch(url, {
+        method: 'GET',
+        headers: { 'X-MBX-APIKEY': account.api_key.trim() },
+      }).catch(() => null);
+
+      if (!res || !res.ok) {
+        // Fallback direto
+        const directUrl = `${endpoints.direct}${path}?${query}&signature=${signature}`;
+        res = await fetch(directUrl, {
+          method: 'GET',
+          headers: { 'X-MBX-APIKEY': account.api_key.trim() },
+        }).catch(() => null);
+      }
+
+      if (res && res.ok) {
+        const trades = await res.json();
+        if (Array.isArray(trades) && trades.length > 0) {
+          trades.forEach((t: any) => {
+            const isBuy = t.isBuyer !== undefined ? t.isBuyer : t.side === 'BUY';
+            if (isBuy) {
+              const price = parseFloat(t.price || '0');
+              const qty = parseFloat(t.qty || t.quantity || '0');
+              let cost = price * qty;
+              if (symbol.endsWith('BRL')) {
+                cost = cost / 5.5; // Conversão aproximada para USD se operou em Reais
+              }
+              if (price > 0 && qty > 0) {
+                totalCostUsd += cost;
+                totalQtyBought += qty;
+                tradesCount++;
+              }
+            }
+          });
+          if (tradesCount > 0) break; // Encontrou dados no par principal
+        }
+      }
+    } catch {
+      // Ignora par sem histórico
+    }
+  }
+
+  const precoMedio = totalQtyBought > 0 ? Number((totalCostUsd / totalQtyBought).toFixed(4)) : 0;
+  return { precoMedio, totalQtyBought, totalCostUsd, tradesCount };
+}
+
+/**
  * Consulta saldos reais na Binance via API assinada
  */
 export async function fetchRealBinanceBalances(
@@ -457,39 +530,168 @@ export async function fetchRealBinanceBalances(
           };
         })
         .filter((b: any) => b.total > 0.00000001);
-    }
 
-    // Calcula valores em USD
-    const resolvedBalances: BrokerAssetBalance[] = rawBalances.map((b) => {
-      let unitPrice = 0;
-      const upper = b.asset.toUpperCase();
+      // Tenta também consolidar saldos de Simple Earn (onde muitos usuários mantêm fundos rendendo)
+      try {
+        const earnPath = '/sapi/v1/simple-earn/flexible/position';
+        const earnQuery = `timestamp=${Date.now() + timeOffset}&recvWindow=60000`;
+        const earnSig = await signHmacSha256(account.api_secret, earnQuery);
+        const earnUrl = `${endpoints.primary}${earnPath}?${earnQuery}&signature=${earnSig}`;
+        let earnRes = await fetch(earnUrl, {
+          method: 'GET',
+          headers: { 'X-MBX-APIKEY': account.api_key.trim() },
+        }).catch(() => null);
 
-      if (['USDT', 'USDC', 'FDUSD', 'BUSD', 'USD', 'DAI'].includes(upper)) {
-        unitPrice = 1.0;
-      } else {
-        const found = coinPrices.find((c) => c.moeda.toUpperCase() === upper);
-        if (found) {
-          unitPrice = found.current_price;
-        } else if (upper === 'BTC') {
-          unitPrice = 68000;
-        } else if (upper === 'ETH') {
-          unitPrice = 3400;
-        } else if (upper === 'BNB') {
-          unitPrice = 580;
-        } else if (upper === 'SOL') {
-          unitPrice = 145;
+        if (!earnRes || !earnRes.ok) {
+          const directEarnUrl = `${endpoints.direct}${earnPath}?${earnQuery}&signature=${earnSig}`;
+          earnRes = await fetch(directEarnUrl, {
+            method: 'GET',
+            headers: { 'X-MBX-APIKEY': account.api_key.trim() },
+          }).catch(() => null);
         }
+
+        if (earnRes && earnRes.ok) {
+          const earnData = await earnRes.json();
+          const rows = earnData?.rows || [];
+          rows.forEach((r: any) => {
+            const asset = r.asset;
+            const earnAmount = parseFloat(r.totalAmount || '0');
+            if (earnAmount > 0.000001) {
+              const existing = rawBalances.find((b) => b.asset.toUpperCase() === asset.toUpperCase());
+              if (existing) {
+                existing.free += earnAmount;
+                existing.total += earnAmount;
+              } else {
+                rawBalances.push({
+                  asset,
+                  free: earnAmount,
+                  locked: 0,
+                  total: earnAmount,
+                });
+              }
+            }
+          });
+        }
+      } catch {
+        // Simple Earn opcional se permissão não estiver ativa
       }
 
-      const usdValue = Number((b.total * unitPrice).toFixed(2));
-      return {
-        asset: b.asset,
-        free: Number(b.free.toFixed(8)),
-        locked: Number(b.locked.toFixed(8)),
-        total: Number(b.total.toFixed(8)),
-        usdValue,
-      };
-    });
+      // Tenta também consolidar saldos da Carteira de Fundos (Funding)
+      try {
+        const fundingPath = '/sapi/v1/asset/get-funding-asset';
+        const fundingQuery = `timestamp=${Date.now() + timeOffset}&recvWindow=60000`;
+        const fundingSig = await signHmacSha256(account.api_secret, fundingQuery);
+        const fundingUrl = `${endpoints.primary}${fundingPath}?${fundingQuery}&signature=${fundingSig}`;
+        let fundingRes = await fetch(fundingUrl, {
+          method: 'POST',
+          headers: { 'X-MBX-APIKEY': account.api_key.trim() },
+        }).catch(() => null);
+
+        if (!fundingRes || !fundingRes.ok) {
+          const directFundingUrl = `${endpoints.direct}${fundingPath}?${fundingQuery}&signature=${fundingSig}`;
+          fundingRes = await fetch(directFundingUrl, {
+            method: 'POST',
+            headers: { 'X-MBX-APIKEY': account.api_key.trim() },
+          }).catch(() => null);
+        }
+
+        if (fundingRes && fundingRes.ok) {
+          const fundingData = await fundingRes.json();
+          if (Array.isArray(fundingData)) {
+            fundingData.forEach((f: any) => {
+              const asset = f.asset;
+              const free = parseFloat(f.free || '0');
+              const locked = parseFloat(f.locked || '0');
+              const total = free + locked;
+              if (total > 0.000001) {
+                const existing = rawBalances.find((b) => b.asset.toUpperCase() === asset.toUpperCase());
+                if (existing) {
+                  existing.free += free;
+                  existing.locked += locked;
+                  existing.total += total;
+                } else {
+                  rawBalances.push({
+                    asset,
+                    free,
+                    locked,
+                    total,
+                  });
+                }
+              }
+            });
+          }
+        }
+      } catch {
+        // Funding opcional
+      }
+    }
+
+    // Calcula valores em USD e Preço Médio
+    const resolvedBalances: BrokerAssetBalance[] = await Promise.all(
+      rawBalances.map(async (b) => {
+        let unitPrice = 0;
+        const upper = b.asset.toUpperCase();
+
+        if (['USDT', 'USDC', 'FDUSD', 'BUSD', 'USD', 'DAI'].includes(upper)) {
+          unitPrice = 1.0;
+        } else {
+          const found = coinPrices.find((c) => c.moeda.toUpperCase() === upper);
+          if (found) {
+            unitPrice = found.current_price;
+          } else if (upper === 'BTC') {
+            unitPrice = 68000;
+          } else if (upper === 'ETH') {
+            unitPrice = 3400;
+          } else if (upper === 'BNB') {
+            unitPrice = 580;
+          } else if (upper === 'SOL') {
+            unitPrice = 145;
+          }
+        }
+
+        const usdValue = Number((b.total * unitPrice).toFixed(2));
+
+        // Resgata preço médio previamente gravado na conta se houver
+        const prevBal = account.balances?.find((p) => p.asset.toUpperCase() === upper);
+        let precoMedio = prevBal?.precoMedio;
+
+        // Se for stablecoin, preço médio é $1.00
+        if (['USDT', 'USDC', 'FDUSD', 'BUSD', 'USD', 'DAI'].includes(upper)) {
+          precoMedio = 1.0;
+        }
+
+        // Se ainda não tem preço médio e o ativo tem saldo relevante, tenta calcular do histórico de compras da Binance
+        if ((!precoMedio || precoMedio <= 0) && b.total > 0.00001) {
+          try {
+            const avgData = await calculateBinanceAveragePrice(account, upper, timeOffset);
+            if (avgData.precoMedio > 0) {
+              precoMedio = avgData.precoMedio;
+            }
+          } catch {
+            // Continua
+          }
+        }
+
+        const valorInvestido = precoMedio && precoMedio > 0 ? Number((b.total * precoMedio).toFixed(2)) : undefined;
+        const pnlUsd = valorInvestido !== undefined ? Number((usdValue - valorInvestido).toFixed(2)) : undefined;
+        const pnlPercent =
+          valorInvestido && valorInvestido > 0
+            ? Number((((usdValue - valorInvestido) / valorInvestido) * 100).toFixed(2))
+            : undefined;
+
+        return {
+          asset: b.asset,
+          free: Number(b.free.toFixed(8)),
+          locked: Number(b.locked.toFixed(8)),
+          total: Number(b.total.toFixed(8)),
+          usdValue,
+          precoMedio,
+          valorInvestido,
+          pnlUsd,
+          pnlPercent,
+        };
+      })
+    );
 
     // Ordena pelo maior valor USD
     resolvedBalances.sort((a, b) => b.usdValue - a.usdValue);
@@ -712,9 +914,22 @@ export function syncBrokerBalances(
         const found = coinPrices.find((c) => c.moeda.toUpperCase() === b.asset.toUpperCase());
         if (found) unitPrice = found.current_price;
       }
+      const usdValue = Number((b.total * unitPrice).toFixed(2));
+      const precoMedio = b.precoMedio;
+      const valorInvestido = precoMedio && precoMedio > 0 ? Number((b.total * precoMedio).toFixed(2)) : undefined;
+      const pnlUsd = valorInvestido !== undefined ? Number((usdValue - valorInvestido).toFixed(2)) : undefined;
+      const pnlPercent =
+        valorInvestido && valorInvestido > 0
+          ? Number((((usdValue - valorInvestido) / valorInvestido) * 100).toFixed(2))
+          : undefined;
+
       return {
         ...b,
-        usdValue: Number((b.total * unitPrice).toFixed(2)),
+        usdValue,
+        precoMedio,
+        valorInvestido,
+        pnlUsd,
+        pnlPercent,
       };
     });
 

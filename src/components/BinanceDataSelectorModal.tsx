@@ -27,6 +27,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { BrokerAccount, BrokerAssetBalance, CoinPrice, Trade } from '../types';
+import { formatDateTimeDDMMAAHHMM } from '../lib/dateFormat';
 import {
   fetchRealBinanceBalances,
   fetchRealBinanceTrades,
@@ -510,10 +511,10 @@ export default function BinanceDataSelectorModal({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-white font-mono uppercase tracking-wider">
+                <h2 className="text-sm sm:text-base font-normal text-white font-mono uppercase tracking-wider">
                   Sincronização & Seleção de Dados
                 </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-[#F3BA2F]/10 text-[#F3BA2F] border border-[#F3BA2F]/30">
+                <span className="text-[10px] px-2 py-0.5 rounded font-mono font-normal bg-[#F3BA2F]/10 text-[#F3BA2F] border border-[#F3BA2F]/30">
                   Binance
                 </span>
               </div>
@@ -538,7 +539,7 @@ export default function BinanceDataSelectorModal({
         <div className="flex items-center border-b border-zinc-800 bg-[#070709] px-6 gap-2 font-mono text-xs overflow-x-auto">
           <button
             onClick={() => setActiveTab('balances')}
-            className={`py-3 px-3 font-bold border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-3 px-3 font-normal border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'balances'
                 ? 'border-yellow-400 text-yellow-400'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -547,7 +548,7 @@ export default function BinanceDataSelectorModal({
             <DollarSign className="w-4 h-4" />
             1. Sincronizar via API
             {rawBalances.length > 0 && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-yellow-950 text-yellow-400 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-yellow-950 text-yellow-400 font-mono">
                 {rawBalances.length}
               </span>
             )}
@@ -555,7 +556,7 @@ export default function BinanceDataSelectorModal({
 
           <button
             onClick={() => setActiveTab('manual')}
-            className={`py-3 px-3 font-bold border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-3 px-3 font-normal border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'manual'
                 ? 'border-amber-400 text-amber-400'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -563,14 +564,14 @@ export default function BinanceDataSelectorModal({
           >
             <Edit3 className="w-4 h-4" />
             2. Inserção Rápida de Saldos
-            <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-normal bg-amber-500/20 text-amber-300 border border-amber-500/30">
               Direto
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('trades')}
-            className={`py-3 px-3 font-bold border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-3 px-3 font-normal border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'trades'
                 ? 'border-green-400 text-green-400'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -579,7 +580,7 @@ export default function BinanceDataSelectorModal({
             <ArrowDownToLine className="w-4 h-4" />
             3. Histórico de Trades & CSV
             {fetchedRawTrades.length + parsedCsvTrades.length > 0 && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-green-950 text-green-400 font-mono">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-950 text-green-400 font-mono">
                 {fetchedRawTrades.length + parsedCsvTrades.length}
               </span>
             )}
@@ -587,7 +588,7 @@ export default function BinanceDataSelectorModal({
 
           <button
             onClick={() => setActiveTab('faq')}
-            className={`py-3 px-3 font-bold border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-3 px-3 font-normal border-b-2 flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'faq'
                 ? 'border-blue-400 text-blue-400'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -606,7 +607,7 @@ export default function BinanceDataSelectorModal({
             {/* Top Toolbar */}
             <div className="bg-[#121216] border border-zinc-800 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
+                <h3 className="text-xs font-normal text-white font-mono uppercase tracking-wider flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-yellow-400" />
                   Saldos da Conta na Binance ({account.tipo_mercado})
                 </h3>
@@ -620,7 +621,7 @@ export default function BinanceDataSelectorModal({
                 <button
                   onClick={handleFetchBalances}
                   disabled={isLoadingBalances}
-                  className="px-3.5 py-2 bg-yellow-500 hover:bg-yellow-400 text-black rounded text-xs font-mono font-bold flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-yellow-500/10 disabled:opacity-50"
+                  className="px-3.5 py-2 bg-yellow-500 hover:bg-yellow-400 text-black rounded text-xs font-mono font-normal flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-yellow-500/10 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoadingBalances ? 'animate-spin' : ''}`} />
                   {isLoadingBalances ? 'Consultando Binance...' : 'Consultar Saldos na Binance'}
@@ -644,7 +645,7 @@ export default function BinanceDataSelectorModal({
                     <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
                   )}
                   <div className="flex-1">
-                    <div className="font-bold text-sm text-white">
+                    <div className="font-normal text-sm text-white">
                       {isGeoblockError
                         ? 'Bloqueio Geográfico da Binance Global (IP dos EUA no Servidor Cloud)'
                         : 'Aviso da API Binance:'}
@@ -658,7 +659,7 @@ export default function BinanceDataSelectorModal({
                 {/* Direct Action Solution inside Error Banner */}
                 {isGeoblockError && (
                   <div className="bg-black/50 border border-amber-500/30 rounded-lg p-3.5 space-y-2.5 font-sans">
-                    <div className="font-bold text-amber-300 font-mono text-xs flex items-center gap-2">
+                    <div className="font-normal text-amber-300 font-mono text-xs flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-amber-400" />
                       Como ter seus saldos reais sincronizados agora mesmo:
                     </div>
@@ -671,7 +672,7 @@ export default function BinanceDataSelectorModal({
                     <div className="flex items-center gap-2 pt-1 flex-wrap font-mono">
                       <button
                         onClick={() => setActiveTab('manual')}
-                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
+                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-normal rounded text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         Definir Meus Saldos Diretamente Agora
@@ -681,7 +682,7 @@ export default function BinanceDataSelectorModal({
                           setActiveTab('trades');
                           setTradesSubTab('csv');
                         }}
-                        className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold rounded text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-normal rounded text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5 text-green-400" />
                         Importar Extrato CSV
@@ -769,7 +770,7 @@ export default function BinanceDataSelectorModal({
                               className="accent-yellow-500 rounded cursor-pointer"
                             />
                           </td>
-                          <td className="p-3 font-bold text-white flex items-center gap-2">
+                          <td className="p-3 font-normal text-white flex items-center gap-2">
                             <span className="w-6 h-6 rounded bg-zinc-800 flex items-center justify-center text-[10px] font-mono text-yellow-400 border border-zinc-700">
                               {b.asset.slice(0, 3)}
                             </span>
@@ -781,10 +782,10 @@ export default function BinanceDataSelectorModal({
                           <td className="p-3 text-right text-zinc-500 font-mono">
                             {b.locked.toLocaleString(undefined, { maximumFractionDigits: 8 })}
                           </td>
-                          <td className="p-3 text-right text-zinc-200 font-bold font-mono">
+                          <td className="p-3 text-right text-zinc-200 font-normal font-mono">
                             {b.total.toLocaleString(undefined, { maximumFractionDigits: 8 })}
                           </td>
-                          <td className="p-3 text-right text-yellow-400 font-bold font-mono">
+                          <td className="p-3 text-right text-yellow-400 font-normal font-mono">
                             ${' '}
                             {b.usdValue.toLocaleString('en-US', {
                               minimumFractionDigits: 2,
@@ -806,7 +807,7 @@ export default function BinanceDataSelectorModal({
                 <div className="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-400">
                   <DollarSign className="w-6 h-6 text-yellow-400" />
                 </div>
-                <div className="text-zinc-300 font-mono text-sm font-bold">
+                <div className="text-zinc-300 font-mono text-sm font-normal">
                   Nenhum saldo sincronizado ainda via API
                 </div>
                 <p className="text-zinc-400 text-xs max-w-md mx-auto leading-relaxed">
@@ -841,7 +842,7 @@ export default function BinanceDataSelectorModal({
 
                 <button
                   onClick={handleSaveSelectedBalances}
-                  className="px-4 py-2 bg-green-500 hover:bg-green-400 text-black font-mono font-bold text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-green-500/10"
+                  className="px-4 py-2 bg-green-500 hover:bg-green-400 text-black font-mono font-normal text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-green-500/10"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Salvar Saldos Selecionados nesta Conta
@@ -860,7 +861,7 @@ export default function BinanceDataSelectorModal({
             <div className="bg-[#121216] border border-zinc-800 rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-amber-400" />
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                <h3 className="text-xs font-normal text-white uppercase tracking-wider">
                   Definição Direta de Ativos da Carteira Binance
                 </h3>
               </div>
@@ -896,7 +897,7 @@ export default function BinanceDataSelectorModal({
                 <button
                   type="button"
                   onClick={() => handleAddManualCoin(newManualTicker)}
-                  className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold rounded cursor-pointer transition-colors"
+                  className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-black text-xs font-normal rounded cursor-pointer transition-colors"
                 >
                   Adicionar
                 </button>
@@ -926,7 +927,7 @@ export default function BinanceDataSelectorModal({
 
                     return (
                       <tr key={row.asset + idx} className="hover:bg-zinc-800/30 transition-colors">
-                        <td className="p-3 font-bold text-white flex items-center gap-2">
+                        <td className="p-3 font-normal text-white flex items-center gap-2">
                           <span className="w-7 h-7 rounded bg-zinc-800 flex items-center justify-center text-[10px] text-amber-400 border border-zinc-700">
                             {row.asset.slice(0, 3)}
                           </span>
@@ -964,7 +965,7 @@ export default function BinanceDataSelectorModal({
                           )}
                         </td>
 
-                        <td className="p-3 text-right font-bold text-amber-400">
+                        <td className="p-3 text-right font-normal text-amber-400">
                           ${' '}
                           {usdVal.toLocaleString('en-US', {
                             minimumFractionDigits: 2,
@@ -1014,7 +1015,7 @@ export default function BinanceDataSelectorModal({
               <button
                 type="button"
                 onClick={handleSaveManualBalances}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-amber-500/10"
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-normal text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-amber-500/10"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Gravar Carteira na Conta Binance
@@ -1032,7 +1033,7 @@ export default function BinanceDataSelectorModal({
             <div className="flex items-center gap-2 border-b border-zinc-800 pb-3 font-mono text-xs">
               <button
                 onClick={() => setTradesSubTab('api')}
-                className={`px-3 py-1.5 rounded font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded font-normal transition-all cursor-pointer ${
                   tradesSubTab === 'api'
                     ? 'bg-green-500 text-black shadow-sm'
                     : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
@@ -1042,7 +1043,7 @@ export default function BinanceDataSelectorModal({
               </button>
               <button
                 onClick={() => setTradesSubTab('csv')}
-                className={`px-3 py-1.5 rounded font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded font-normal transition-all cursor-pointer flex items-center gap-1.5 ${
                   tradesSubTab === 'csv'
                     ? 'bg-green-500 text-black shadow-sm'
                     : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
@@ -1064,15 +1065,15 @@ export default function BinanceDataSelectorModal({
                         Consulta de Ordens na Binance por Par de Negociação:
                       </strong>
                       A API oficial da Binance exige consultar par a par (ex:{' '}
-                      <span className="font-mono text-green-400 font-bold">BTCUSDT</span>,{' '}
-                      <span className="font-mono text-green-400 font-bold">ETHUSDT</span>).
+                      <span className="font-mono text-green-400 font-normal">BTCUSDT</span>,{' '}
+                      <span className="font-mono text-green-400 font-normal">ETHUSDT</span>).
                       Selecione os pares operados para puxar as execuções:
                     </div>
                   </div>
 
                   {/* Pair Selector Chips */}
                   <div className="pt-2 border-t border-zinc-800/80 space-y-2 font-mono text-xs">
-                    <div className="text-[11px] text-zinc-400 font-bold uppercase tracking-wider">
+                    <div className="text-[11px] text-zinc-400 font-normal uppercase tracking-wider">
                       Pares Populares:
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -1082,7 +1083,7 @@ export default function BinanceDataSelectorModal({
                           <button
                             key={pair}
                             onClick={() => handleTogglePair(pair)}
-                            className={`px-2.5 py-1 rounded text-[11px] transition-all cursor-pointer font-bold ${
+                            className={`px-2.5 py-1 rounded text-[11px] transition-all cursor-pointer font-normal ${
                               isSelected
                                 ? 'bg-green-500 text-black shadow-sm shadow-green-500/20'
                                 : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700'
@@ -1107,7 +1108,7 @@ export default function BinanceDataSelectorModal({
                       />
                       <button
                         type="submit"
-                        className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded text-xs font-mono font-bold cursor-pointer transition-colors"
+                        className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded text-xs font-mono font-normal cursor-pointer transition-colors"
                       >
                         + Adicionar
                       </button>
@@ -1154,7 +1155,7 @@ export default function BinanceDataSelectorModal({
                       <button
                         onClick={handleFetchTrades}
                         disabled={isLoadingTrades || selectedPairs.length === 0}
-                        className="px-3.5 py-1.5 bg-green-500 hover:bg-green-400 text-black font-bold rounded flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
+                        className="px-3.5 py-1.5 bg-green-500 hover:bg-green-400 text-black font-normal rounded flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${isLoadingTrades ? 'animate-spin' : ''}`}
@@ -1169,7 +1170,7 @@ export default function BinanceDataSelectorModal({
                   <div className="p-3.5 bg-red-950/40 border border-red-800/80 rounded-lg text-xs text-red-200 flex items-start gap-2.5 font-mono">
                     <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                     <div className="flex-1">
-                      <div className="font-bold">Aviso da API Binance:</div>
+                      <div className="font-normal">Aviso da API Binance:</div>
                       <div className="mt-0.5 text-red-300/90 leading-relaxed">{tradesError}</div>
                     </div>
                   </div>
@@ -1245,19 +1246,14 @@ export default function BinanceDataSelectorModal({
                                   />
                                 </td>
                                 <td className="p-2.5 text-zinc-400 text-[11px]">
-                                  {t.time
-                                    ? new Date(t.time).toLocaleString([], {
-                                        dateStyle: 'short',
-                                        timeStyle: 'short',
-                                      })
-                                    : '-'}
+                                  {t.time ? formatDateTimeDDMMAAHHMM(t.time) : '-'}
                                 </td>
-                                <td className="p-2.5 font-bold text-white">
+                                <td className="p-2.5 font-normal text-white">
                                   {t.symbol || t.queriedPair}
                                 </td>
                                 <td className="p-2.5 text-center">
                                   <span
-                                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    className={`px-2 py-0.5 rounded text-[10px] font-normal ${
                                       isBuy
                                         ? 'bg-green-950 text-green-400 border border-green-800'
                                         : 'bg-red-950 text-red-400 border border-red-800'
@@ -1276,7 +1272,7 @@ export default function BinanceDataSelectorModal({
                                 <td className="p-2.5 text-right text-zinc-300">
                                   {qty.toLocaleString(undefined, { maximumFractionDigits: 6 })}
                                 </td>
-                                <td className="p-2.5 text-right text-green-400 font-bold">
+                                <td className="p-2.5 text-right text-green-400 font-normal">
                                   ${' '}
                                   {quoteQty.toLocaleString('en-US', {
                                     minimumFractionDigits: 2,
@@ -1304,7 +1300,7 @@ export default function BinanceDataSelectorModal({
                       <button
                         onClick={handleConfirmImportTrades}
                         disabled={Object.values(selectedTradeIds).filter(Boolean).length === 0}
-                        className="px-4 py-2 bg-green-500 hover:bg-green-400 text-black font-bold text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-green-500/10 disabled:opacity-50"
+                        className="px-4 py-2 bg-green-500 hover:bg-green-400 text-black font-normal text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-green-500/10 disabled:opacity-50"
                       >
                         <ArrowDownToLine className="w-4 h-4" />
                         Importar Ordens Selecionadas para o TradeDesk
@@ -1314,7 +1310,7 @@ export default function BinanceDataSelectorModal({
                 ) : (
                   <div className="p-8 text-center border border-dashed border-zinc-800 rounded-lg space-y-2">
                     <ArrowDownToLine className="w-6 h-6 text-zinc-500 mx-auto" />
-                    <div className="text-zinc-300 font-mono text-xs font-bold">
+                    <div className="text-zinc-300 font-mono text-xs font-normal">
                       Nenhuma ordem consultada via API ainda
                     </div>
                     <p className="text-zinc-500 text-xs">
@@ -1331,7 +1327,7 @@ export default function BinanceDataSelectorModal({
                 <div className="bg-[#121216] border border-zinc-800 rounded-lg p-4 space-y-3 font-sans">
                   <div className="flex items-center gap-2">
                     <FileSpreadsheet className="w-4 h-4 text-green-400" />
-                    <h3 className="text-xs font-bold text-white font-mono uppercase tracking-wider">
+                    <h3 className="text-xs font-normal text-white font-mono uppercase tracking-wider">
                       Importação de Extrato da Binance (Sem bloqueio de IP)
                     </h3>
                   </div>
@@ -1342,7 +1338,7 @@ export default function BinanceDataSelectorModal({
                   </p>
 
                   <div className="flex items-center gap-3 pt-1">
-                    <label className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded text-xs font-mono font-bold flex items-center gap-2 cursor-pointer transition-colors border border-zinc-700">
+                    <label className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded text-xs font-mono font-normal flex items-center gap-2 cursor-pointer transition-colors border border-zinc-700">
                       <Upload className="w-3.5 h-3.5 text-green-400" />
                       Selecionar Arquivo .CSV da Binance
                       <input
@@ -1369,7 +1365,7 @@ export default function BinanceDataSelectorModal({
 
                   <button
                     onClick={handleParseCsv}
-                    className="px-3.5 py-1.5 bg-green-500 hover:bg-green-400 text-black font-bold text-xs rounded flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="px-3.5 py-1.5 bg-green-500 hover:bg-green-400 text-black font-normal text-xs rounded flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Check className="w-3.5 h-3.5" />
                     Processar Extrato
@@ -1457,16 +1453,12 @@ export default function BinanceDataSelectorModal({
                                   />
                                 </td>
                                 <td className="p-2.5 text-zinc-400 text-[11px]">
-                                  {new Date(t.data_hora).toLocaleDateString()}{' '}
-                                  {new Date(t.data_hora).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
+                                  {formatDateTimeDDMMAAHHMM(t.data_hora)}
                                 </td>
-                                <td className="p-2.5 font-bold text-white">{t.moeda}</td>
+                                <td className="p-2.5 font-normal text-white">{t.moeda}</td>
                                 <td className="p-2.5">
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-normal ${
                                       t.tipo_operacao === 'Long'
                                         ? 'bg-green-950 text-green-400 border border-green-800'
                                         : 'bg-red-950 text-red-400 border border-red-800'
@@ -1503,7 +1495,7 @@ export default function BinanceDataSelectorModal({
                       <button
                         onClick={handleConfirmImportCsvTrades}
                         disabled={Object.values(selectedCsvTradeIds).filter(Boolean).length === 0}
-                        className="px-4 py-2 bg-green-500 hover:bg-green-400 text-black font-bold text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-green-500/10 disabled:opacity-50"
+                        className="px-4 py-2 bg-green-500 hover:bg-green-400 text-black font-normal text-xs rounded flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-green-500/10 disabled:opacity-50"
                       >
                         <ArrowDownToLine className="w-4 h-4" />
                         Importar Ordens Selecionadas para o TradeDesk
@@ -1525,7 +1517,7 @@ export default function BinanceDataSelectorModal({
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 flex items-start gap-3">
               <Globe className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                <h4 className="text-sm font-normal text-white font-mono uppercase tracking-wider">
                   Por que deu o erro "Service unavailable from a restricted location"?
                 </h4>
                 <p className="mt-1 text-zinc-300">
@@ -1554,7 +1546,7 @@ export default function BinanceDataSelectorModal({
             <div className="bg-[#121216] border border-zinc-800 rounded-lg p-4 flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                <h4 className="text-sm font-normal text-white font-mono uppercase tracking-wider">
                   Por que os dados anteriores não batiam com a sua carteira?
                 </h4>
                 <p className="mt-1 text-zinc-300">
@@ -1571,7 +1563,7 @@ export default function BinanceDataSelectorModal({
 
             {/* Box 3: Como configurar a API da Binance */}
             <div className="bg-[#121216] border border-zinc-800 rounded-lg p-5 space-y-3">
-              <h4 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-sm font-normal text-white font-mono uppercase tracking-wider flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-blue-400" />
                 Configuração Recomendada da API na Binance
               </h4>
@@ -1610,7 +1602,7 @@ export default function BinanceDataSelectorModal({
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded font-bold transition-colors cursor-pointer"
+            className="px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded font-normal transition-colors cursor-pointer"
           >
             Fechar
           </button>

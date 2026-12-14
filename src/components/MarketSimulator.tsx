@@ -109,49 +109,49 @@ export default function MarketSimulator({
       // LONG Trades
       if (effectiveStopLoss !== null && precoSimulado <= effectiveStopLoss) {
         hitTrigger = `🔴 STOP HIT${stopLossLabel}`;
-        triggerColor = 'bg-red-500/10 border border-red-500/30 text-red-400 font-bold';
+        triggerColor = 'bg-red-500/10 border border-red-500/30 text-red-400 font-normal';
       } else if (t.alvo_6 !== null && precoSimulado >= t.alvo_6) {
         hitTrigger = '🟢 ALVO 6 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_5 !== null && precoSimulado >= t.alvo_5) {
         hitTrigger = '🟢 ALVO 5 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_4 !== null && precoSimulado >= t.alvo_4) {
         hitTrigger = '🟢 ALVO 4 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_3 !== null && precoSimulado >= t.alvo_3) {
         hitTrigger = '🟢 ALVO 3 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_2 !== null && precoSimulado >= t.alvo_2) {
         hitTrigger = '🟢 ALVO 2 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_1 !== null && precoSimulado >= t.alvo_1) {
         hitTrigger = '🟢 ALVO 1 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       }
     } else {
       // SHORT Trades
       if (effectiveStopLoss !== null && precoSimulado >= effectiveStopLoss) {
         hitTrigger = `🔴 STOP HIT${stopLossLabel}`;
-        triggerColor = 'bg-red-500/10 border border-red-500/30 text-red-400 font-bold';
+        triggerColor = 'bg-red-500/10 border border-red-500/30 text-red-400 font-normal';
       } else if (t.alvo_6 !== null && precoSimulado <= t.alvo_6) {
         hitTrigger = '🟢 ALVO 6 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_5 !== null && precoSimulado <= t.alvo_5) {
         hitTrigger = '🟢 ALVO 5 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_4 !== null && precoSimulado <= t.alvo_4) {
         hitTrigger = '🟢 ALVO 4 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_3 !== null && precoSimulado <= t.alvo_3) {
         hitTrigger = '🟢 ALVO 3 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_2 !== null && precoSimulado <= t.alvo_2) {
         hitTrigger = '🟢 ALVO 2 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       } else if (t.alvo_1 !== null && precoSimulado <= t.alvo_1) {
         hitTrigger = '🟢 ALVO 1 HIT';
-        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-bold';
+        triggerColor = 'bg-[#10b981]/15 border border-[#10b981]/30 text-[#10b981] font-normal';
       }
     }
 
@@ -212,7 +212,7 @@ export default function MarketSimulator({
           {uniqueTickers.length > 0 && (
             <button
               onClick={handleResetAll}
-              className="flex items-center gap-1.5 px-2 py-1 text-[9px] font-bold border border-zinc-850 hover:border-[#10b981]/40 bg-zinc-950/40 text-zinc-400 hover:text-[#10b981] rounded transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-2 py-1 text-[9px] font-normal border border-zinc-800 hover:border-[#10b981]/40 bg-zinc-950/40 text-zinc-400 hover:text-[#10b981] rounded transition-all cursor-pointer"
             >
               <RefreshCw className="w-2.5 h-2.5" />
               RESETAR CONTROLES
@@ -221,7 +221,7 @@ export default function MarketSimulator({
         </div>
 
         {uniqueTickers.length === 0 ? (
-          <div className="text-zinc-550 text-[10px] py-6 text-center leading-relaxed">
+          <div className="text-zinc-400 text-[10px] py-6 text-center leading-relaxed">
             Nenhuma operação ativa ("Aberto") registrada no diário para simulação. Cadastre novos trades para habilitar os controles deslizantes.
           </div>
         ) : (
@@ -243,12 +243,12 @@ export default function MarketSimulator({
                       <span className="font-extrabold text-zinc-200 flex items-center gap-1.5">
                         <SlidersHorizontal className="w-3" />
                         {ticker}
-                        <span className="px-1.5 py-0.2 bg-zinc-900 border border-zinc-850 text-[8px] text-zinc-500 rounded">
+                        <span className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 text-[8px] text-zinc-500 rounded">
                           {activeTrades.filter(t => t.moeda.toUpperCase() === ticker).length} POS
                         </span>
                       </span>
 
-                      <span className={`font-bold font-mono tracking-wider px-1.5 py-0.5 rounded text-[10px] ${
+                      <span className={`font-normal tabular-nums tracking-wider px-1.5 py-0.5 rounded text-[10px] ${
                         variation > 0 ? 'text-emerald-400 bg-emerald-950/20' : variation < 0 ? 'text-red-400 bg-red-950/20' : 'text-zinc-500 bg-zinc-900/40'
                       }`}>
                         {variation > 0 ? `+${variation.toFixed(1)}%` : `${variation.toFixed(1)}%`}
@@ -256,7 +256,7 @@ export default function MarketSimulator({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[9px] text-zinc-650 font-bold">-5%</span>
+                      <span className="text-[9px] text-zinc-500 font-normal">-5%</span>
                       <input
                         type="range"
                         min="-5"
@@ -266,7 +266,7 @@ export default function MarketSimulator({
                         onChange={(e) => handleSliderChange(ticker, parseFloat(e.target.value))}
                         className="flex-1 accent-green-500 bg-zinc-900/80 h-1 rounded cursor-ew-resize focus:outline-none"
                       />
-                      <span className="text-[9px] text-zinc-650 font-bold">+5%</span>
+                      <span className="text-[9px] text-zinc-500 font-normal">+5%</span>
                     </div>
                   </div>
                 );
@@ -291,26 +291,26 @@ export default function MarketSimulator({
         </div>
 
         {uniqueTickers.length === 0 ? (
-          <div className="text-zinc-550 text-[10px] py-6 text-center leading-relaxed">
+          <div className="text-zinc-400 text-[10px] py-6 text-center leading-relaxed">
             Sem dados de impacto coletados para as posições abertas.
           </div>
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 text-[10px]">
               <div className="bg-zinc-950/20 border border-zinc-900 rounded p-2.5 flex flex-col justify-between">
-                <span className="block text-zinc-500 text-[8px] uppercase font-bold mb-1">Volume de Exposição Simulado</span>
-                <span className="font-extrabold text-xs text-zinc-300">
+                <span className="block text-zinc-500 text-[8px] uppercase font-normal mb-1">Volume de Exposição Simulado</span>
+                <span className="font-extrabold text-xs text-zinc-300 tabular-nums">
                   $ {totalSimulatedVolume.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 
               <div className={`border rounded p-2.5 flex flex-col justify-between ${
                 totalSimulatedPnL >= 0 
-                  ? 'bg-emerald-950/10 border-emerald-990 border-emerald-900/20' 
-                  : 'bg-red-950/10 border-red-990 border-red-900/20'
+                  ? 'bg-emerald-950/10 border-emerald-900/30' 
+                  : 'bg-red-950/10 border-red-900/30'
               }`}>
-                <span className="block text-zinc-500 text-[8px] uppercase font-bold mb-1">PNL Simulado do Ajuste</span>
-                <span className={`font-extrabold text-xs flex items-center gap-1 ${
+                <span className="block text-zinc-500 text-[8px] uppercase font-normal mb-1">PNL Simulado do Ajuste</span>
+                <span className={`font-extrabold text-xs flex items-center gap-1 tabular-nums ${
                   totalSimulatedPnL >= 0 ? 'text-emerald-400' : 'text-red-400'
                 }`}>
                   {totalSimulatedPnL >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
@@ -320,7 +320,7 @@ export default function MarketSimulator({
             </div>
 
             <div className="space-y-1">
-              <span className="block text-[#a1a1aa] font-bold text-[8px] uppercase tracking-wide mb-1">Gatilhos Atingidos e Status por Posição</span>
+              <span className="block text-[#a1a1aa] font-normal text-[8px] uppercase tracking-wide mb-1">Gatilhos Atingidos e Status por Posição</span>
               <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
                 {simulatedTrades.map(t => {
                   const isGain = t.simulatedPnL >= 0;
@@ -332,23 +332,23 @@ export default function MarketSimulator({
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-1.5 text-[10px]">
                           <span className={`px-1 rounded-sm text-[8px] font-extrabold border ${
-                            t.tipo_operacao === 'Short' ? 'bg-red-950 text-red-450 border-red-900/35' : 'bg-green-950 text-green-450 border-green-900/35'
+                            t.tipo_operacao === 'Short' ? 'bg-red-950 text-red-400 border-red-900/35' : 'bg-green-950 text-green-400 border-green-900/35'
                           }`}>
                             {t.tipo_operacao || 'Long'}
                           </span>
-                          <span className="font-extrabold text-zinc-100">
+                          <span className="font-extrabold text-zinc-100 tabular-nums">
                             {t.quantidade} {t.moeda}
                           </span>
-                          <span className="text-zinc-500 text-[9px]">
+                          <span className="text-zinc-500 text-[9px] tabular-nums">
                             @ ${t.preco_compra.toLocaleString('en-US')}
                           </span>
                         </div>
                         
-                        <div className="text-[9px] text-zinc-400 font-mono">
-                          <div>Preço Simulado: <strong className="text-zinc-200">${t.precoSimulado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</strong></div>
+                        <div className="text-[9px] text-zinc-400">
+                          <div>Preço Simulado: <strong className="text-zinc-200 tabular-nums">${t.precoSimulado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</strong></div>
                           {t.effectiveStopLoss !== t.stop_loss && (
-                            <div className="text-amber-450 font-black text-[8px] mt-0.5 animate-pulse flex items-center gap-1 uppercase">
-                              <span className="w-1 h-1 rounded-full bg-amber-450"></span>
+                            <div className="text-amber-400 font-black text-[8px] mt-0.5 animate-pulse flex items-center gap-1 uppercase tabular-nums">
+                              <span className="w-1 h-1 rounded-full bg-amber-400"></span>
                               🛡️ Stop subiu para: ${t.effectiveStopLoss?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                           )}
@@ -361,7 +361,7 @@ export default function MarketSimulator({
                             {t.hitTrigger}
                           </span>
                         ) : (
-                          <span className="px-1 text-zinc-650 text-[8px] border border-zinc-900/80 rounded bg-zinc-900/10">
+                          <span className="px-1 text-zinc-500 text-[8px] border border-zinc-900/80 rounded bg-zinc-900/10">
                             In-Range
                           </span>
                         )}
