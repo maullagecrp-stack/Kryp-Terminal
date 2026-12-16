@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -37,6 +37,11 @@ import {
   BINANCE_HOLD_ACCOUNT_ID,
   BINANCE_HOLD_ACCOUNT_NAME,
 } from './data/binancePositions';
+import {
+  bitgetHoldPrincipalRecords20261215,
+  BITGET_PRINCIPAL_ACCOUNT_ID,
+  BITGET_PRINCIPAL_ACCOUNT_NAME,
+} from './data/bitgetPositions';
 import { Briefcase } from 'lucide-react';
 import { updateTrade } from './actions/trades';
 import { detectIconFromName } from './components/InstitutionIcon';
@@ -62,13 +67,13 @@ import { fetchUsdBrlQuote, getCachedUsdBrlRate, UsdBrlQuote } from './lib/curren
 import { subscribeLivePriceStream, StreamTransportStatus } from './lib/wsPriceStream';
 import { formatDateTimeDDMMAAHHMM } from './lib/dateFormat';
 
-const DBBlueprint = lazy(() => import('./components/DBBlueprint'));
-const InstitutionsManager = lazy(() => import('./components/InstitutionsManager'));
-const NewTradeForm = lazy(() => import('./components/NewTradeForm'));
-const CSVImporter = lazy(() => import('./components/CSVImporter'));
-const TradeDeskView = lazy(() => import('./components/TradeDeskView'));
-const HoldDeskView = lazy(() => import('./components/HoldDeskView'));
-const NewHoldForm = lazy(() => import('./components/NewHoldForm'));
+import DBBlueprint from './components/DBBlueprint';
+import InstitutionsManager from './components/InstitutionsManager';
+import NewTradeForm from './components/NewTradeForm';
+import CSVImporter from './components/CSVImporter';
+import TradeDeskView from './components/TradeDeskView';
+import HoldDeskView from './components/HoldDeskView';
+import NewHoldForm from './components/NewHoldForm';
 
 const initialHolds: Hold[] = [];
 
@@ -158,11 +163,12 @@ export default function App() {
         try {
           const parsed = JSON.parse(savedHolds);
           if (Array.isArray(parsed)) {
-            // Remove quaisquer holds fictícios de exemplo (hold-btc-1, etc.) e o lote desfeito da Binance
+            // Remove quaisquer holds fictícios de exemplo (hold-btc-1, etc.) e lotes desfeitos
             return parsed.filter(
               (h: any) =>
                 !h.id?.toString().startsWith('hold-') &&
-                !h.id?.toString().startsWith('binance-hold-20261213-')
+                !h.id?.toString().startsWith('binance-hold-20261213-') &&
+                !h.id?.toString().startsWith('bitget-hold-principal-20261215-')
             );
           }
         } catch (e) {
@@ -170,7 +176,7 @@ export default function App() {
         }
       }
     }
-    return [...binanceHoldCsvRecords20261213, ...quantfuryHoldRecords];
+    return [...bitgetHoldPrincipalRecords20261215, ...binanceHoldCsvRecords20261213, ...quantfuryHoldRecords];
   });
 
   useEffect(() => {
@@ -290,6 +296,59 @@ export default function App() {
         .filter((item) => !existingIds.has(item.id))
         .map((item) => ({
           ...item,
+          conta_corretora_id: resolvedAccountId,
+          conta_corretora_nome: resolvedAccountName,
+        }));
+      if (recordsToAdd.length === 0) return prev;
+      return [...recordsToAdd, ...prev];
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const seedKey = '@kryp-terminal:seed-bitget-hold-principal-v2-2026-12-15';
+    if (localStorage.getItem(seedKey) === 'done') return;
+    localStorage.setItem(seedKey, 'done');
+
+    const existingBitget = institutions.find((i) => i.nome.trim().toLowerCase() === 'bitget');
+    const existingPrincipalAcc =
+      getPrimaryAccount(existingBitget) ||
+      existingBitget?.contas?.find(
+        (acc) => acc.id === BITGET_PRINCIPAL_ACCOUNT_ID || acc.nome_conta.trim().toLowerCase() === 'conta principal'
+      );
+    const resolvedExchangeName = existingBitget?.nome || 'BitGet';
+    const resolvedAccountId = existingPrincipalAcc?.id || BITGET_PRINCIPAL_ACCOUNT_ID;
+    const resolvedAccountName = existingPrincipalAcc?.nome_conta || BITGET_PRINCIPAL_ACCOUNT_NAME;
+
+    if (!existingBitget) {
+      setInstitutions((prev) => {
+        if (prev.some((i) => i.nome.trim().toLowerCase() === 'bitget')) return prev;
+        const bitgetInst = ensureInstitutionHasDefaultAccount({
+          id: 'inst-bitget',
+          nome: 'BitGet',
+          tipo: 'CEX',
+          cor_hex: '#00F0FF',
+          icone: 'bitget',
+          created_at: '2026-06-14T10:12:00Z',
+          native_coin: 'BGB',
+          contas: [
+            createDefaultAccountForInstitution('inst-bitget', '2026-06-14T10:12:00Z', {
+              id: resolvedAccountId,
+              nome_conta: resolvedAccountName,
+            }),
+          ],
+        });
+        return [...prev, bitgetInst];
+      });
+    }
+
+    setHolds((prev) => {
+      const existingIds = new Set(prev.map((h) => h.id));
+      const recordsToAdd = bitgetHoldPrincipalRecords20261215
+        .filter((item) => !existingIds.has(item.id))
+        .map((item) => ({
+          ...item,
+          exchange: resolvedExchangeName,
           conta_corretora_id: resolvedAccountId,
           conta_corretora_nome: resolvedAccountName,
         }));
@@ -1807,7 +1866,7 @@ export default function App() {
               onClick={runValidationEngine}
               title="Validar stop loss e alvos nos trades abertos"
               aria-label="Validar stop loss e alvos nos trades abertos"
-              className="p-2 sm:p-1.5 min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 flex items-center justify-center rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-blue-500 transition-colors cursor-pointer"
+              className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-blue-500 transition-colors cursor-pointer"
             >
               <Target className="w-3.5 h-3.5" />
             </button>
@@ -1843,8 +1902,8 @@ export default function App() {
         </header>
 
         {/* Dynamic Inner Layout Switcher */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-          <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3">
+        <div className="flex-1 overflow-y-auto p-2.5 sm:p-3.5">
+          <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-2.5">
           {/* Visual Alert System for Stop Loss & Registered Targets */}
           <PriceAlertsBanner
             trades={trades}
@@ -1862,12 +1921,11 @@ export default function App() {
             onNavigateToTrades={() => navigateTab('trades')}
           />
           
-          <Suspense fallback={<div className="p-6 text-center text-xs text-[var(--text-muted)]">Carregando...</div>}>
           {activeTab === 'dados' ? (
             /* GERENCIAMENTO DE DADOS */
-            <div className="space-y-3 max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none">
+            <div className="space-y-2.5 max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none">
               {/* Cabeçalho Padrão 1-linha */}
-              <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-3 flex-wrap">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
                     DADOS &amp; BACKUP
@@ -1914,10 +1972,10 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
                 {/* Backup & Cofre */}
-                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 flex flex-col justify-between gap-3">
-                  <div className="space-y-1.5">
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 flex flex-col justify-between gap-2.5">
+                  <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)]">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                       <span>Backup Completo</span>
@@ -1939,7 +1997,7 @@ export default function App() {
                 </div>
 
                 {/* Limpeza */}
-                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 flex flex-col justify-between gap-3">
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 flex flex-col justify-between gap-2.5">
                   <div className="space-y-1">
                     <span className="text-xs font-semibold text-[var(--text-main)] block">Limpeza Local</span>
                     <p className="text-[11px] text-[var(--text-muted)]">Remova registros sem alterar instituições.</p>
@@ -1956,7 +2014,7 @@ export default function App() {
                           onConfirm: handleClearTrades,
                         });
                       }}
-                      className="btn-secondary !py-1 !px-2.5 text-[11px]"
+                      className="btn-secondary !px-2.5 text-[11px]"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Trades ({trades.length})</span>
@@ -1972,7 +2030,7 @@ export default function App() {
                           onConfirm: handleClearHolds,
                         });
                       }}
-                      className="btn-secondary !py-1 !px-2.5 text-[11px]"
+                      className="btn-secondary !px-2.5 text-[11px]"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Holds ({holds.length})</span>
@@ -1988,7 +2046,7 @@ export default function App() {
                           onConfirm: handleClearAllData,
                         });
                       }}
-                      className="px-2.5 py-1 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Zerar Tudo</span>
@@ -1997,7 +2055,7 @@ export default function App() {
                 </div>
 
                 {/* Documentação (.docx) */}
-                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 flex flex-col justify-between gap-3">
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 flex flex-col justify-between gap-2.5">
                   <div className="space-y-1">
                     <span className="text-xs font-semibold text-[var(--text-main)] block">Manuais (.docx)</span>
                     <p className="text-[11px] text-[var(--text-muted)]">Documentação técnica e guia do usuário.</p>
@@ -2008,7 +2066,7 @@ export default function App() {
                       type="button"
                       disabled={downloadingDoc !== null}
                       onClick={() => handleDownloadWordDoc('tech')}
-                      className="btn-secondary !py-1 !px-2.5 text-[11px] disabled:opacity-60"
+                      className="btn-secondary !px-2.5 text-[11px] disabled:opacity-60"
                     >
                       <FileCheck2 className="w-3 h-3" />
                       <span>{downloadingDoc === 'tech' ? 'Gerando...' : 'Técnica'}</span>
@@ -2019,7 +2077,7 @@ export default function App() {
                       type="button"
                       disabled={downloadingDoc !== null}
                       onClick={() => handleDownloadWordDoc('user')}
-                      className="btn-secondary !py-1 !px-2.5 text-[11px] disabled:opacity-60"
+                      className="btn-secondary !px-2.5 text-[11px] disabled:opacity-60"
                     >
                       <FileCheck2 className="w-3 h-3" />
                       <span>{downloadingDoc === 'user' ? 'Gerando...' : 'Usuário'}</span>
@@ -2031,8 +2089,8 @@ export default function App() {
             </div>
           ) : activeTab === 'blueprint' ? (
               /* DATABASE BLUEPRINT */
-              <div className="space-y-3 max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none">
-                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 flex items-center justify-between gap-2">
+              <div className="space-y-2.5 max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none">
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
                     SCHEMA SQL
                   </h2>
@@ -2162,7 +2220,6 @@ export default function App() {
                 theme={theme}
               />
             )}
-            </Suspense>
           </div>
         </div>
 
@@ -2178,16 +2235,14 @@ export default function App() {
       </main>
 
       {isCsvImportOpen && (
-        <Suspense fallback={null}>
-          <CSVImporter 
-            isOpen={isCsvImportOpen} 
-            onClose={() => setIsCsvImportOpen(false)} 
-            onImportSuccess={(count, newTrades) => {
-              setTrades(prev => consolidateOpenTrades([...newTrades, ...prev], institutions).trades);
-              showNotification(`${count} registros importados com sucesso!`, 'success');
-            }} 
-          />
-        </Suspense>
+        <CSVImporter 
+          isOpen={isCsvImportOpen} 
+          onClose={() => setIsCsvImportOpen(false)} 
+          onImportSuccess={(count, newTrades) => {
+            setTrades(prev => consolidateOpenTrades([...newTrades, ...prev], institutions).trades);
+            showNotification(`${count} registros importados com sucesso!`, 'success');
+          }} 
+        />
       )}
 
       {/* MODAL DE CONFIRMAÇÃO DE RESTAURAÇÃO DE BACKUP JSON */}

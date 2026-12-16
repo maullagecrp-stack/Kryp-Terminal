@@ -152,16 +152,16 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
   };
 
   return (
-    <div id="db-blueprint-container" className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-[var(--text-main)] font-sans">
+    <div id="db-blueprint-container" className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 text-[var(--text-main)] font-sans">
       {/* Passo 1: Estrutura de Pastas */}
-      <div id="folder-structure" className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
-        <div className="flex items-center gap-2 mb-2.5 border-b border-[var(--border-color)] pb-2">
+      <div id="folder-structure" className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
+        <div className="flex items-center gap-2 mb-2 border-b border-[var(--border-color)] pb-2">
           <FolderTree className="w-4 h-4 text-amber-500" />
           <h3 className="text-xs font-semibold text-[var(--text-main)]">
             Estrutura do Projeto
           </h3>
         </div>
-        <div className="bg-[var(--bg-surface-subtle)] rounded-md border border-[var(--border-color)] p-3 overflow-x-auto max-h-[380px] text-xs">
+        <div className="bg-[var(--bg-surface-subtle)] rounded-md border border-[var(--border-color)] p-2.5 overflow-x-auto max-h-[380px] text-xs">
           <pre className="font-mono text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap sm:whitespace-pre">
             {proposedStructure}
           </pre>
@@ -169,9 +169,9 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
       </div>
 
       {/* Passo 2: Schema de Banco de Dados */}
-      <div id="database-schema" className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 flex flex-col justify-between transition-colors">
+      <div id="database-schema" className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 flex flex-col justify-between transition-colors">
         <div>
-          <div className="flex items-center justify-between mb-2.5 border-b border-[var(--border-color)] pb-2">
+          <div className="flex items-center justify-between mb-2 border-b border-[var(--border-color)] pb-2">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-emerald-500" />
               <h3 className="text-xs font-semibold text-[var(--text-main)]">
@@ -180,7 +180,7 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
             </div>
             <button
               onClick={copyToClipboard}
-              className="btn-secondary !py-1 !px-2.5 text-[11px]"
+              className="btn-secondary text-xs"
               title="Copiar SQL"
               id="btn-copy-sql"
             >

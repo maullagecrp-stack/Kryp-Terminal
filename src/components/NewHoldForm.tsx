@@ -278,11 +278,11 @@ export default function NewHoldForm({
   };
 
   return (
-    <div id="new-hold-form-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 select-none font-sans text-[var(--text-main)]">
+    <div id="new-hold-form-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-2.5 select-none font-sans text-[var(--text-main)]">
       
       {/* ─── HEADER UNIFICADO: NOVA OPERAÇÃO + TOGGLE TRADE | HOLD + AÇÕES ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap transition-colors">
-        <div className="flex items-center gap-3 flex-wrap">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap transition-colors">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full ${
               tipoPosicao === 'Long' ? 'bg-emerald-500' : 'bg-rose-500'
@@ -295,17 +295,17 @@ export default function NewHoldForm({
           {onSwitchToTrade && !holdToEdit && (
             <>
               <div className="h-4 w-px bg-[var(--border-color)] hidden sm:block" />
-              <div className="inline-flex items-center bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md p-0.5 text-xs">
+              <div className="h-8 inline-flex items-center bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={onSwitchToTrade}
-                  className="px-2.5 py-1 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal cursor-pointer transition-colors whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal cursor-pointer transition-colors whitespace-nowrap flex items-center"
                 >
                   Trade
                 </button>
                 <button
                   type="button"
-                  className="px-2.5 py-1 rounded bg-blue-600 text-white font-medium cursor-default whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-md bg-blue-600 text-white font-medium cursor-default whitespace-nowrap flex items-center"
                 >
                   Hold
                 </button>
@@ -318,7 +318,7 @@ export default function NewHoldForm({
           <button 
             type="button"
             onClick={onCancel}
-            className="flex items-center gap-1 px-2.5 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md text-xs font-medium transition-colors cursor-pointer"
+            className="h-8 flex items-center gap-1.5 px-3 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg text-xs font-medium transition-colors cursor-pointer"
             id="btn-close-hold-form"
           >
             <X className="w-3.5 h-3.5" />
@@ -327,32 +327,32 @@ export default function NewHoldForm({
           <button
             type="submit"
             form="new-hold-form"
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5"
+            className="h-8 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Target className="w-3.5 h-3.5" />
-            {holdToEdit ? 'Salvar Alterações' : 'Registrar Hold'}
+            {holdToEdit ? 'Salvar' : 'Registrar Hold'}
           </button>
         </div>
       </div>
 
-      <form id="new-hold-form" onSubmit={handleSubmit} className="space-y-3 text-xs">
+      <form id="new-hold-form" onSubmit={handleSubmit} className="space-y-2.5 text-xs">
         
         {validationError && (
-          <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-2.5 text-xs text-rose-500 flex items-center gap-2 font-medium">
+          <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-2.5 text-xs text-rose-500 flex items-center gap-2 font-medium">
             <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
             <span>{validationError}</span>
           </div>
         )}
 
         {/* Bloco A: Geral & Direção */}
-        <div className="bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-3">
+        <div className="bg-[var(--bg-surface)] p-3 sm:p-3.5 border border-[var(--border-color)] rounded-xl space-y-2.5">
           <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
             <Info className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <h3 className="font-semibold text-[var(--text-main)] text-xs">Geral</h3>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
               <label className="text-[11px] font-normal text-[var(--text-muted)]">
                 Data / Hora
               </label>
@@ -362,7 +362,7 @@ export default function NewHoldForm({
                   type="datetime-local"
                   value={dataHora}
                   onChange={(e) => setDataHora(e.target.value)}
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-8 pr-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-8 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                   required
                 />
               </div>
@@ -375,7 +375,7 @@ export default function NewHoldForm({
               <select
                 value={exchange}
                 onChange={(e) => handleExchangeChange(e.target.value)}
-                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
                 required
               >
                 {institutions.map(inst => (
@@ -391,7 +391,7 @@ export default function NewHoldForm({
               <select
                 value={resolvedAccount?.id || ''}
                 onChange={(e) => setContaId(e.target.value)}
-                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
                 disabled={availableAccounts.length === 0}
               >
                 {availableAccounts.length > 0 ? (
@@ -406,7 +406,7 @@ export default function NewHoldForm({
               </select>
             </div>
 
-            <div className="flex flex-col gap-1">
+            <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
               <label className="text-[11px] font-normal text-[var(--text-muted)]">
                 Ativo
               </label>
@@ -415,25 +415,25 @@ export default function NewHoldForm({
                 placeholder="BTC"
                 value={moeda}
                 onChange={(e) => setMoeda(e.target.value.toUpperCase())}
-                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] placeholder:text-[var(--text-muted)] uppercase font-normal focus:outline-none focus:border-blue-500 text-xs font-mono"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] placeholder:text-[var(--text-muted)] uppercase font-normal focus:outline-none focus:border-blue-500 text-xs font-mono"
                 required
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="flex flex-col gap-1">
               <label className="text-[11px] font-normal text-[var(--text-muted)]">
                 Posição
               </label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setTipoPosicao('Long');
                     setTipo('Compra');
                   }}
-                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipoPosicao === 'Long'
                       ? 'bg-emerald-600 border-emerald-600 text-white'
                       : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/50'
@@ -448,7 +448,7 @@ export default function NewHoldForm({
                     setTipoPosicao('Short');
                     setTipo('Venda');
                   }}
-                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipoPosicao === 'Short'
                       ? 'bg-rose-600 border-rose-600 text-white'
                       : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-rose-600 dark:text-rose-400 hover:border-rose-500/50'
@@ -471,11 +471,11 @@ export default function NewHoldForm({
                     : 'Redução / Fecho'}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setTipo('Compra')}
-                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipo === 'Compra'
                       ? 'bg-blue-600 border-blue-600 text-white'
                       : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -487,7 +487,7 @@ export default function NewHoldForm({
                 <button
                   type="button"
                   onClick={() => setTipo('Venda')}
-                  className={`h-[34px] text-xs font-normal rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipo === 'Venda'
                       ? 'bg-amber-600 border-amber-600 text-white'
                       : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -502,26 +502,26 @@ export default function NewHoldForm({
         </div>
 
         {/* Bloco B: Valores */}
-        <div className="bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-3">
+        <div className="bg-[var(--bg-surface)] p-3 sm:p-3.5 border border-[var(--border-color)] rounded-xl space-y-2.5">
           <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
             <Info className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <h3 className="font-semibold text-[var(--text-main)] text-xs">Execução</h3>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
             <div className="flex flex-col gap-1">
               <label className="text-[11px] font-normal text-[var(--text-muted)]">
                 {tipo === 'Compra' ? 'Preço de Compra ($)' : 'Preço de Venda ($)'}
               </label>
               <div className="relative">
-                <span className="absolute left-2.5 top-2 text-[var(--text-muted)]">$</span>
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs">$</span>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={precoCompra}
                   onChange={(e) => handlePrecoCompraChange(e.target.value)}
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
                   required
                 />
               </div>
@@ -537,24 +537,24 @@ export default function NewHoldForm({
                 placeholder="0.00"
                 value={quantidade}
                 onChange={(e) => handleQuantidadeChange(e.target.value)}
-                className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
                 required
               />
             </div>
 
-            <div className="flex flex-col gap-1">
+            <div className="col-span-2 md:col-span-1 flex flex-col gap-1">
               <label className="text-[11px] font-normal text-[var(--text-muted)]">
                 Total ($)
               </label>
               <div className="relative">
-                <span className="absolute left-2.5 top-2 text-[var(--text-muted)]">$</span>
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs">$</span>
                 <input
                   type="text"
                   inputMode="decimal"
                   placeholder="0.00"
                   value={valorInvestido}
                   onChange={(e) => handleValorInvestidoChange(e.target.value)}
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] font-normal focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] font-normal focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
                   required
                 />
               </div>
@@ -563,14 +563,14 @@ export default function NewHoldForm({
         </div>
 
         {/* Bloco C: Alvos & Notas */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-7 bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+          <div className="lg:col-span-7 bg-[var(--bg-surface)] p-3 sm:p-3.5 border border-[var(--border-color)] rounded-xl space-y-2.5">
             <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
               <Target className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               <h3 className="font-semibold text-[var(--text-main)] text-xs">Alvos (Opcional)</h3>
             </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <div className="flex flex-col gap-1">
                 <label className="text-[11px] text-[var(--text-muted)]">Alvo 1 ($)</label>
                 <input
@@ -579,7 +579,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={alvo1}
                   onChange={(e) => setAlvo1(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                 />
               </div>
 
@@ -591,7 +591,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={alvo2}
                   onChange={(e) => setAlvo2(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                 />
               </div>
 
@@ -603,13 +603,13 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={alvo3}
                   onChange={(e) => setAlvo3(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
                 />
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[var(--bg-surface)] p-3.5 border border-[var(--border-color)] rounded-lg space-y-2.5">
+          <div className="lg:col-span-5 bg-[var(--bg-surface)] p-3 sm:p-3.5 border border-[var(--border-color)] rounded-xl space-y-2.5">
             <div className="flex items-center gap-2 border-b border-[var(--border-color)] pb-2">
               <FileText className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               <h3 className="font-semibold text-[var(--text-main)] text-xs">Notas</h3>
@@ -625,11 +625,11 @@ export default function NewHoldForm({
         </div>
 
         {/* Buttons footer */}
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onCancel}
-            className="px-3 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md text-xs font-medium transition-colors cursor-pointer"
+            className="h-8 px-3 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg text-xs font-medium transition-colors cursor-pointer"
             id="btn-cancel-hold-form-submit"
           >
             Cancelar
@@ -637,7 +637,7 @@ export default function NewHoldForm({
           
           <button
             type="submit"
-            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer"
+            className="h-8 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
             id="btn-confirm-hold-form-submit"
           >
             {holdToEdit ? 'Salvar Alterações' : 'Registrar Hold'}

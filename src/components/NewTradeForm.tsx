@@ -1880,97 +1880,20 @@ export default function NewTradeForm({
 
   const focusColor = 'focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20';
 
-  const classeCard = 'bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors';
+  const classeCard = 'bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3 sm:p-3.5 transition-colors';
 
   const classeIcone = 'w-3.5 h-3.5 text-[var(--text-muted)]';
 
-  const classeBotaoSalvar = `px-3 py-1.5 rounded-md text-xs font-normal flex items-center gap-1.5 transition-colors ${
+  const classeBotaoSalvar = `h-8 px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
     tipoOperacao === 'Long' || tipoOperacao === 'Short' 
       ? 'cursor-pointer bg-blue-600 hover:bg-blue-500 text-white shadow-xs' 
       : 'cursor-not-allowed text-[var(--text-muted)] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)]'
   }`;
 
   return (
-    <div id="new-trade-form-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 select-none font-sans">
+    <div id="new-trade-form-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-2.5 select-none font-sans">
       
-      {/* ─── HEADER UNIFICADO: NOVA OPERAÇÃO + TOGGLE TRADE | HOLD + AÇÕES ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap transition-colors">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${
-              tipoOperacao === 'Long'
-                ? 'bg-emerald-500'
-                : tipoOperacao === 'Short'
-                ? 'bg-rose-500'
-                : (tradeToEdit ? 'bg-amber-500' : 'bg-blue-500')
-            }`}></span>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
-              {tradeToEdit ? 'EDITAR TRADE' : 'NOVA OPERAÇÃO'}
-            </h2>
-          </div>
-
-          {!tradeToEdit && onSwitchToHold && (
-            <>
-              <div className="h-4 w-px bg-[var(--border-color)] hidden sm:block" />
-              <div className="inline-flex items-center bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md p-0.5 text-xs">
-                <button
-                  type="button"
-                  className="px-2.5 py-1 rounded bg-blue-600 text-white font-medium cursor-default whitespace-nowrap"
-                >
-                  Trade
-                </button>
-                <button
-                  type="button"
-                  onClick={onSwitchToHold}
-                  className="px-2.5 py-1 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  Hold
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 ml-auto">
-          <button
-            type="button"
-            onClick={handleClearForm}
-            className="px-2.5 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs rounded-md cursor-pointer transition-colors"
-          >
-            Limpar
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex items-center gap-1 px-2.5 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md text-xs font-medium transition-colors cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            Voltar
-          </button>
-          <button
-            type="submit"
-            form="new-trade-form"
-            className={classeBotaoSalvar}
-            id="btn-register-trade-form-submit"
-            disabled={tipoOperacao !== 'Long' && tipoOperacao !== 'Short'}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            {tradeToEdit ? 'Salvar' : 'Registrar'}
-          </button>
-        </div>
-      </div>
-
-
-      {validationError && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 text-xs text-rose-500 font-medium">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>{validationError}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Importar Print de Sinal (Upload / Arrastar / Ctrl+V) */}
+      {/* ─── HEADER UNIFICADO EM 1 LINHA (DESKTOP): NOVA OPERAÇÃO + TRADE|HOLD + IMPORTAR PRINT + AÇÕES ─── */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -1985,7 +1908,7 @@ export default function NewTradeForm({
             void processSignalImageFile(droppedFile);
           }
         }}
-        className={`rounded-lg border border-dashed px-3.5 py-2.5 transition-all text-xs ${
+        className={`rounded-xl border px-3 py-2 transition-colors ${
           isDraggingSignalImage
             ? 'border-blue-500 bg-blue-500/10'
             : 'border-[var(--border-color)] bg-[var(--bg-surface)]'
@@ -2004,8 +1927,77 @@ export default function NewTradeForm({
             e.target.value = '';
           }}
         />
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+          {/* Esquerda + Ações Mobile */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${
+                tipoOperacao === 'Long'
+                  ? 'bg-emerald-500'
+                  : tipoOperacao === 'Short'
+                  ? 'bg-rose-500'
+                  : (tradeToEdit ? 'bg-amber-500' : 'bg-blue-500')
+              }`}></span>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
+                {tradeToEdit ? 'EDITAR TRADE' : 'NOVA OPERAÇÃO'}
+              </h2>
+
+              {!tradeToEdit && onSwitchToHold && (
+                <>
+                  <div className="h-4 w-px bg-[var(--border-color)] hidden sm:block" />
+                  <div className="h-8 inline-flex items-center bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg p-0.5 text-xs shrink-0">
+                    <button
+                      type="button"
+                      className="h-7 px-2.5 rounded-md bg-blue-600 text-white font-medium cursor-default whitespace-nowrap flex items-center"
+                    >
+                      Trade
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onSwitchToHold}
+                      className="h-7 px-2.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal cursor-pointer transition-colors whitespace-nowrap flex items-center"
+                    >
+                      Hold
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Ações visíveis no mobile/tablet na 1ª linha */}
+            <div className="flex xl:hidden items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleClearForm}
+                className="h-8 px-2.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs rounded-lg cursor-pointer transition-colors"
+                title="Limpar"
+              >
+                Limpar
+              </button>
+              <button
+                type="button"
+                onClick={onCancel}
+                className="h-8 flex items-center gap-1 px-2.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                title="Voltar"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Voltar</span>
+              </button>
+              <button
+                type="submit"
+                form="new-trade-form"
+                className={classeBotaoSalvar}
+                disabled={tipoOperacao !== 'Long' && tipoOperacao !== 'Short'}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {tradeToEdit ? 'Salvar' : 'Registrar'}
+              </button>
+            </div>
+          </div>
+
+          {/* Centro: Importar Print de Sinal inline */}
+          <div className="flex items-center gap-2 flex-1 min-w-0 xl:justify-center border-t border-[var(--border-color)]/60 pt-2 xl:border-t-0 xl:pt-0">
             {signalImagePreview ? (
               <img
                 src={signalImagePreview}
@@ -2013,29 +2005,12 @@ export default function NewTradeForm({
                 className="w-8 h-8 rounded-lg object-cover border border-[var(--border-color)] shrink-0"
               />
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] flex items-center justify-center shrink-0">
-                {isParsingSignalImage ? (
-                  <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
-                ) : (
-                  <ImagePlus className="w-4 h-4 text-[var(--text-muted)]" />
-                )}
-              </div>
-            )}
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-normal text-[var(--text-main)] flex items-center gap-1.5 whitespace-nowrap">
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
                 <Sparkles className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                {isParsingSignalImage ? 'Lendo dados do sinal na imagem...' : 'Importar Print de Sinal'}
+                <span>{isParsingSignalImage ? 'Lendo sinal...' : 'Print:'}</span>
               </span>
-              {signalImportSummary && (
-                <span className="text-[10px] text-[var(--text-muted)] truncate" title={signalImportSummary}>
-                  {signalImportSummary}
-                </span>
-              )}
-            </div>
-          </div>
+            )}
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 shrink-0">
-            {/* Campo dedicado com largura ajustada ao texto e alinhado à direita */}
             <input
               ref={signalPasteInputRef}
               type="text"
@@ -2052,11 +2027,17 @@ export default function NewTradeForm({
                   setSignalImageError('O conteúdo colado não é uma imagem. Copie o print da tela e cole aqui com Ctrl+V.');
                 }
               }}
-              placeholder="Clique aqui e aperte Ctrl+V para anexar somente colando a imagem..."
-              className="w-full sm:w-[405px] max-w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] focus:border-blue-500 rounded-lg px-2.5 py-1.5 text-[11px] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none cursor-text transition-colors"
+              placeholder="Cole o print (Ctrl+V) ou arraste..."
+              className="hidden sm:block h-8 w-full xl:max-w-[260px] bg-[var(--bg-surface-subtle)] border border-dashed border-[var(--border-color)] focus:border-blue-500 rounded-lg px-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none cursor-text transition-colors"
             />
 
-            <div className="flex items-center gap-1.5 shrink-0 justify-end">
+            {signalImportSummary && (
+              <span className="text-[10px] text-[var(--text-muted)] truncate max-w-[160px] xl:hidden" title={signalImportSummary}>
+                {signalImportSummary}
+              </span>
+            )}
+
+            <div className="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
               {signalImagePreview && !isParsingSignalImage && (
                 <button
                   type="button"
@@ -2065,32 +2046,69 @@ export default function NewTradeForm({
                     setSignalImportSummary(null);
                     setSignalImageError(null);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer transition-colors whitespace-nowrap"
+                  className="h-8 px-2.5 rounded-lg border border-[var(--border-color)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  Remover print
+                  Remover
                 </button>
               )}
               <button
                 type="button"
                 disabled={isParsingSignalImage}
                 onClick={() => signalFileInputRef.current?.click()}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-normal flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-normal flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
               >
                 {isParsingSignalImage ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Analisando...
+                    <span>Analisando...</span>
                   </>
                 ) : (
                   <>
                     <ImagePlus className="w-3.5 h-3.5" />
-                    Escolher Imagem
+                    <span className="sm:hidden">Importar Print</span>
+                    <span className="hidden sm:inline">Escolher Imagem</span>
                   </>
                 )}
               </button>
             </div>
           </div>
+
+          {/* Direita Desktop: Ações */}
+          <div className="hidden xl:flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleClearForm}
+              className="h-8 px-3 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs rounded-lg cursor-pointer transition-colors whitespace-nowrap"
+            >
+              Limpar
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="h-8 flex items-center gap-1.5 px-3 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <X className="w-3.5 h-3.5" />
+              Voltar
+            </button>
+            <button
+              type="submit"
+              form="new-trade-form"
+              className={classeBotaoSalvar}
+              id="btn-register-trade-form-submit"
+              disabled={tipoOperacao !== 'Long' && tipoOperacao !== 'Short'}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {tradeToEdit ? 'Salvar' : 'Registrar'}
+            </button>
+          </div>
         </div>
+
+        {signalImportSummary && (
+          <div className="hidden xl:flex mt-1.5 pt-1.5 border-t border-[var(--border-color)]/60 text-[10px] text-[var(--text-muted)] items-center gap-1.5 truncate">
+            <Sparkles className="w-3 h-3 text-blue-500 shrink-0" />
+            <span className="truncate">{signalImportSummary}</span>
+          </div>
+        )}
 
         {signalImageError && (
           <div className="mt-2 pt-2 border-t border-rose-500/20 text-[11px] text-rose-500 flex items-center gap-1.5">
@@ -2100,8 +2118,17 @@ export default function NewTradeForm({
         )}
       </div>
 
+      {validationError && (
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-2.5 text-xs text-rose-500 font-medium">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{validationError}</span>
+          </div>
+        </div>
+      )}
+
       {/* Main Grid Form */}
-      <form id="new-trade-form" onSubmit={handleSubmit} className="space-y-3 text-xs">
+      <form id="new-trade-form" onSubmit={handleSubmit} className="space-y-2.5 text-xs">
         
         {/* BLOCO A: Dados Gerais */}
         <div className={classeCard}>
@@ -2110,7 +2137,7 @@ export default function NewTradeForm({
             <h3 className="font-semibold text-[var(--text-main)] text-xs">Geral</h3>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-3 items-end">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-2.5 items-end">
             {/* Linha 1 - Esquerda: Direção (LONG / SHORT) alinhada aos campos da direita */}
             <div className="flex flex-col gap-1">
               <label className="text-[11px] text-[var(--text-muted)] font-normal">
@@ -2122,8 +2149,8 @@ export default function NewTradeForm({
                   onClick={() => handleDirecao('Long')}
                   className={
                     tema === 'LONG'
-                      ? 'h-[34px] bg-emerald-600 border border-emerald-600 text-white font-normal text-xs px-3 rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
-                      : 'h-[34px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/50 font-normal text-xs px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
+                      ? 'h-8 bg-emerald-600 border border-emerald-600 text-white font-medium text-xs px-2.5 rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
+                      : 'h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/50 font-medium text-xs px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
                   }
                 >
                   ▲ LONG
@@ -2133,8 +2160,8 @@ export default function NewTradeForm({
                   onClick={() => handleDirecao('Short')}
                   className={
                     tema === 'SHORT'
-                      ? 'h-[34px] bg-rose-600 border border-rose-600 text-white font-normal text-xs px-3 rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
-                      : 'h-[34px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-rose-600 dark:text-rose-400 hover:border-rose-500/50 font-normal text-xs px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
+                      ? 'h-8 bg-rose-600 border border-rose-600 text-white font-medium text-xs px-2.5 rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
+                      : 'h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-rose-600 dark:text-rose-400 hover:border-rose-500/50 font-medium text-xs px-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap'
                   }
                 >
                   ▼ SHORT
@@ -2143,14 +2170,14 @@ export default function NewTradeForm({
             </div>
 
             {/* Linha 1 - Direita: Data / Hora, Corretora e Conta */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="flex flex-col gap-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
                 <label className="text-[11px] text-[var(--text-muted)] font-normal">Data / Hora</label>
                 <input
                   type="datetime-local"
                   value={dataHora}
                   onChange={(e) => setDataHora(e.target.value)}
-                  className={`h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
+                  className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
                   required
                 />
               </div>
@@ -2160,7 +2187,7 @@ export default function NewTradeForm({
                 <select
                   value={exchange}
                   onChange={(e) => handleChangeExchange(e.target.value)}
-                  className={`h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] focus:outline-none transition-colors cursor-pointer ${focusColor}`}
+                  className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] focus:outline-none transition-colors cursor-pointer ${focusColor}`}
                 >
                   {institutions.map((inst) => (
                     <option key={inst.id} value={inst.nome}>
@@ -2190,7 +2217,7 @@ export default function NewTradeForm({
                   value={resolvedAccount?.id || ''}
                   onChange={(e) => setContaId(e.target.value)}
                   disabled={availableAccounts.length === 0}
-                  className={`h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] focus:outline-none transition-colors cursor-pointer ${focusColor}`}
+                  className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] focus:outline-none transition-colors cursor-pointer ${focusColor}`}
                 >
                   {availableAccounts.length > 0 ? (
                     availableAccounts.map((acc) => (
@@ -2208,7 +2235,7 @@ export default function NewTradeForm({
             {/* Linha 2 - Esquerda: Estilo logo abaixo de LONG e SHORT */}
             <div className="flex flex-col gap-1">
               <label className="text-[11px] text-[var(--text-muted)] font-normal">Estilo</label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
                 {[
                   { id: 'SCALPING', label: 'Scalp', Icon: Zap, desc: '0–4h' },
                   { id: 'DAY_TRADE', label: 'Day Trade', Icon: Sun, desc: '4–48h' },
@@ -2219,9 +2246,9 @@ export default function NewTradeForm({
                   let colorClass = 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:border-emerald-500/40 hover:text-[var(--text-main)]';
                   
                   if (isSelected) {
-                    if (tema === 'LONG') colorClass = 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-normal';
-                    else if (tema === 'SHORT') colorClass = 'bg-rose-500/10 border-rose-500 text-rose-600 dark:text-rose-400 font-normal';
-                    else colorClass = 'bg-zinc-500/10 border-zinc-500 text-[var(--text-main)] font-normal';
+                    if (tema === 'LONG') colorClass = 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-medium';
+                    else if (tema === 'SHORT') colorClass = 'bg-rose-500/10 border-rose-500 text-rose-600 dark:text-rose-400 font-medium';
+                    else colorClass = 'bg-zinc-500/10 border-zinc-500 text-[var(--text-main)] font-medium';
                   }
 
                   return (
@@ -2230,15 +2257,10 @@ export default function NewTradeForm({
                       type="button"
                       onClick={() => setIntencaoTrade(id as any)}
                       title={`${label} (${desc})`}
-                      className={`h-[34px] flex flex-col items-center justify-center px-1.5 rounded-lg border transition-all cursor-pointer leading-tight ${colorClass}`}
+                      className={`h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg border transition-all cursor-pointer whitespace-nowrap ${colorClass}`}
                     >
-                      <span className="flex items-center justify-center gap-1 text-[11px] font-normal whitespace-nowrap">
-                        <Icon className="w-3 h-3 shrink-0" />
-                        <span>{label}</span>
-                      </span>
-                      <span className={`text-[9px] leading-none whitespace-nowrap ${isSelected ? 'opacity-90' : 'text-[var(--text-muted)]'}`}>
-                        {desc}
-                      </span>
+                      <Icon className="w-3 h-3 shrink-0" />
+                      <span className="text-[11px]">{label}</span>
                     </button>
                   );
                 })}
@@ -2246,7 +2268,7 @@ export default function NewTradeForm({
             </div>
 
             {/* Linha 2 - Direita: Ativo, Par e Cotação */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <div className="flex flex-col gap-1">
                 <label className="text-[11px] text-[var(--text-muted)] font-normal">Ativo</label>
                 <input
@@ -2254,7 +2276,7 @@ export default function NewTradeForm({
                   placeholder="BTC"
                   value={ativoBase}
                   onChange={(e) => handleChangeAtivoOuPar('ativo', e.target.value)}
-                  className={`h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors uppercase font-normal placeholder:text-[var(--text-muted)] ${focusColor}`}
+                  className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors uppercase font-normal placeholder:text-[var(--text-muted)] ${focusColor}`}
                   required
                 />
               </div>
@@ -2266,7 +2288,7 @@ export default function NewTradeForm({
                   placeholder="USDT"
                   value={ativoCotacao}
                   onChange={(e) => handleChangeAtivoOuPar('par', e.target.value)}
-                  className={`h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors uppercase font-normal placeholder:text-[var(--text-muted)] ${focusColor}`}
+                  className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors uppercase font-normal placeholder:text-[var(--text-muted)] ${focusColor}`}
                   required
                 />
               </div>
@@ -2280,7 +2302,7 @@ export default function NewTradeForm({
                 </label>
                 <input
                   type="text"
-                  className="h-[34px] w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90"
                   value={cotacaoAtual && parseToFloat(cotacaoAtual) > 0
                     ? formatSmart(parseToFloat(cotacaoAtual))
                     : '—'}
@@ -2371,14 +2393,14 @@ export default function NewTradeForm({
             );
           })()}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 w-full mb-4 items-start">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 w-full mb-2.5 items-start">
             {/* Cotação Compra */}
             <div className="flex flex-col gap-1">
               <label className="text-[11px] text-[var(--text-muted)] font-normal">
                 Entrada ($)
               </label>
               <input
-                className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
+                className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
                 type="text"
                 inputMode="decimal"
                 value={precoCompra}
@@ -2387,11 +2409,11 @@ export default function NewTradeForm({
                   handleExecucaoChange('cotacaoCompra', e.target.value);
                 }}
               />
-              <span className="text-[10px] font-mono text-[var(--text-muted)] mt-0.5">
-                {resultados.tipoQuote !== 'stable_usd' && precoCompra !== '' && parseToFloat(precoCompra) > 0
-                  ? `≈ ${formatSmartPreciso(precoCompra, resultados.tipoQuote)} ${resultados.quote}`
-                  : ''}
-              </span>
+              {resultados.tipoQuote !== 'stable_usd' && precoCompra !== '' && parseToFloat(precoCompra) > 0 && (
+                <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                  {`≈ ${formatSmartPreciso(precoCompra, resultados.tipoQuote)} ${resultados.quote}`}
+                </span>
+              )}
             </div>
 
             {/* Quantidade */}
@@ -2405,11 +2427,11 @@ export default function NewTradeForm({
                 placeholder="—"
                 value={quantidade}
                 onChange={(e) => handleExecucaoChange('quantidade', e.target.value)}
-                className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
+                className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
                 required
               />
               {quantidade && quantidade !== '0' && quantidade !== '0,00' && quantidade !== '0.00' && (
-                <div className="text-[9px] text-[var(--text-muted)] mt-0.5 font-mono leading-tight">
+                <div className="text-[9px] text-[var(--text-muted)] font-mono leading-tight">
                   <span className="font-medium text-[var(--text-main)]" title={`Preciso: ${formatPreciso(quantidade)}`}>
                     {formatSmart(quantidade)}
                   </span>
@@ -2428,20 +2450,18 @@ export default function NewTradeForm({
                 placeholder="—"
                 value={valorInvestido}
                 onChange={(e) => handleExecucaoChange('valorInvestido', e.target.value)}
-                className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
+                className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
               />
-              <div className="flex flex-col mt-0.5">
+              {(resultados.tipo !== 'stable_usd' && resultados.investidoQuote > 0) || resultados.investidoUSD > 0 ? (
                 <span
                   className="text-[10px] font-mono text-[var(--text-muted)]"
                   title={resultados.tipo !== 'stable_usd' ? `${formatPreciso(resultados.investidoQuote)} ${resultados.quote}` : ''}
                 >
                   {resultados.tipo !== 'stable_usd' && resultados.investidoQuote > 0
                     ? `≈ ${formatSmart(resultados.investidoQuote)} ${resultados.quote}`
-                    : resultados.investidoUSD > 0
-                    ? `≈ $ ${formatSmart(resultados.investidoUSD)} USD`
-                    : ''}
+                    : `≈ $ ${formatSmart(resultados.investidoUSD)} USD`}
                 </span>
-              </div>
+              ) : null}
             </div>
 
             {/* Moeda Taxa */}
@@ -2452,7 +2472,7 @@ export default function NewTradeForm({
               <select
                 value={moedaTaxa}
                 onChange={(e) => setMoedaTaxa(e.target.value)}
-                className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors cursor-pointer ${focusColor}`}
+                className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors cursor-pointer ${focusColor}`}
               >
                 {getMoedaTaxaOptions().map((opt) => (
                    <option key={opt.value} value={opt.value}>
@@ -2473,7 +2493,7 @@ export default function NewTradeForm({
                 placeholder="—"
                 value={quantidadeTaxa}
                 onChange={(e) => setQuantidadeTaxa(formatNumberInput(e.target.value))}
-                className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
+                className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
               />
             </div>
 
@@ -2485,28 +2505,28 @@ export default function NewTradeForm({
               <input
                 type="text"
                 value={valorTaxaUSD > 0 ? `$ ${formatSmart(valorTaxaUSD)}` : '—'}
-                className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90 font-normal"
+                className="h-8 w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90 font-normal"
                 readOnly
                 disabled
               />
             </div>
           </div>
 
-          <div className={`grid gap-3 w-full items-start ${isLeveraged ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-6' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'}`}>
+          <div className={`grid gap-2.5 w-full items-start ${isLeveraged ? 'grid-cols-2 lg:grid-cols-6' : 'grid-cols-2 lg:grid-cols-4'}`}>
             {/* Alavancado */}
-            <div className="flex flex-col gap-1">
+            <div className="col-span-2 sm:col-span-1 flex flex-col gap-1">
               <label className="text-[11px] text-[var(--text-muted)] font-normal flex items-center justify-between gap-1">
                 <span>Alavancado</span>
                 {isLeverageLocked && (
                   <span className="text-[10px] text-blue-500 font-mono">Fixa ({lockedLeverage}x)</span>
                 )}
               </label>
-              <div className="flex gap-2 h-full w-full">
+              <div className="flex gap-2 w-full">
                 <button
                   type="button"
                   disabled={isLeverageLocked}
                   onClick={() => !isLeverageLocked && setIsLeveraged(true)}
-                  className={`flex-1 font-normal text-xs py-2 rounded-lg border transition-all text-center ${
+                  className={`h-8 flex-1 font-medium text-xs rounded-lg border transition-all text-center ${
                     isLeverageLocked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
                   } ${
                     isLeveraged
@@ -2529,7 +2549,7 @@ export default function NewTradeForm({
                       setLeverageMultiplier('');
                     }
                   }}
-                  className={`flex-1 font-normal text-xs py-2 rounded-lg border transition-all text-center ${
+                  className={`h-8 flex-1 font-medium text-xs rounded-lg border transition-all text-center ${
                     isLeverageLocked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
                   } ${
                     !isLeveraged
@@ -2564,7 +2584,7 @@ export default function NewTradeForm({
                         setLeverageMultiplier(formatNumberInput(e.target.value));
                       }
                     }}
-                    className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor} ${
+                    className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor} ${
                       isLeverageLocked ? 'opacity-70 cursor-not-allowed' : ''
                     }`}
                   />
@@ -2580,7 +2600,7 @@ export default function NewTradeForm({
                     readOnly
                     disabled={!isLeveraged}
                     value={isLeveraged && resultados.totalAlavancadoUSD > 0 ? `$ ${formatSmart(resultados.totalAlavancadoUSD)}` : '—'}
-                    className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-amber-600 dark:text-amber-400 font-mono focus:outline-none cursor-not-allowed opacity-90 font-normal"
+                    className="h-8 w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-amber-600 dark:text-amber-400 font-mono focus:outline-none cursor-not-allowed opacity-90 font-normal"
                   />
                 </div>
               </>
@@ -2595,16 +2615,16 @@ export default function NewTradeForm({
                 type="text"
                 readOnly
                 value={resultados.investidoUSD > 0 ? `$ ${formatSmart(resultados.investidoUSD)}` : '—'}
-                className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90 font-medium"
+                className="h-8 w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90 font-medium"
               />
-              <span
-                className="text-[10px] font-mono text-[var(--text-muted)] mt-0.5"
-                title={resultados.tipoQuote !== 'stable_usd' ? formatPreciso(resultados.investidoQuote) + ' ' + resultados.quote : ''}
-              >
-                {resultados.tipoQuote !== 'stable_usd' && resultados.investidoQuote > 0
-                  ? `≈ ${formatSmart(resultados.investidoQuote)} ${resultados.quote}`
-                  : ''}
-              </span>
+              {resultados.tipoQuote !== 'stable_usd' && resultados.investidoQuote > 0 && (
+                <span
+                  className="text-[10px] font-mono text-[var(--text-muted)]"
+                  title={formatPreciso(resultados.investidoQuote) + ' ' + resultados.quote}
+                >
+                  {`≈ ${formatSmart(resultados.investidoQuote)} ${resultados.quote}`}
+                </span>
+              )}
             </div>
 
             {/* VOLUME LÍQUIDO */}
@@ -2616,16 +2636,16 @@ export default function NewTradeForm({
                 type="text"
                 readOnly
                 value={resultadosLiquido.investidoUSD > 0 ? `$ ${formatSmart(resultadosLiquido.investidoUSD)}` : '—'}
-                className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90 font-medium"
+                className="h-8 w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-muted)] font-mono focus:outline-none cursor-not-allowed opacity-90 font-medium"
               />
-              <span
-                className="text-[10px] font-mono text-[var(--text-muted)] mt-0.5"
-                title={resultadosLiquido.tipoQuote !== 'stable_usd' ? `${formatPreciso(resultadosLiquido.investidoQuote)} ${resultadosLiquido.quote}` : ''}
-              >
-                {resultadosLiquido.tipoQuote !== 'stable_usd' && resultadosLiquido.investidoQuote > 0
-                  ? `≈ ${formatSmart(resultadosLiquido.investidoQuote)} ${resultadosLiquido.quote}`
-                  : ''}
-              </span>
+              {resultadosLiquido.tipoQuote !== 'stable_usd' && resultadosLiquido.investidoQuote > 0 && (
+                <span
+                  className="text-[10px] font-mono text-[var(--text-muted)]"
+                  title={`${formatPreciso(resultadosLiquido.investidoQuote)} ${resultadosLiquido.quote}`}
+                >
+                  {`≈ ${formatSmart(resultadosLiquido.investidoQuote)} ${resultadosLiquido.quote}`}
+                </span>
+              )}
             </div>
 
             {isLeveraged && <div className="hidden lg:flex flex-col" />}
@@ -2639,11 +2659,11 @@ export default function NewTradeForm({
               <ShieldAlert className={classeIcone} />
               <h3 className="font-semibold text-[var(--text-main)] text-xs">Gestão de Risco</h3>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => setShowModalRisco(true)}
-                className="h-8 px-3 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] hover:border-blue-500/40 text-xs font-normal rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-8 px-2.5 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] hover:border-blue-500/40 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Calculator className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>Calculadora de Risco</span>
@@ -2651,7 +2671,7 @@ export default function NewTradeForm({
               <button
                 type="button"
                 onClick={() => setShowModalDiario(true)}
-                className="h-8 px-3 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] hover:border-blue-500/40 text-xs font-normal rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-8 px-2.5 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] hover:border-blue-500/40 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <BookOpen className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>Diário do Trade</span>
@@ -2701,26 +2721,69 @@ export default function NewTradeForm({
                 { label: 'Alvo 6', value: alvo6, setter: setAlvo6, errorKey: 'alvo6' },
               ];
 
-              const totalTargetPnlUsd = targetConfigs.reduce<number | null>((acc, item, idx) => {
-                const targetPrice = parseToFloat(item.value);
-                const closePct = parseToFloat(alvosClosePct[idx] || '');
-                if (!hasDirection || entryUsd <= 0 || targetPrice <= 0 || qtyTotalForm <= 0 || closePct <= 0) {
-                  return acc;
+              const targetPnlValues = targetConfigs.map((t, index) => {
+                const numVal = parseToFloat(t.value);
+                const closePctNum = parseToFloat(alvosClosePct[index] || '');
+                if (!(hasDirection && entryUsd > 0 && numVal > 0 && qtyTotalForm > 0 && closePctNum > 0)) {
+                  return null;
                 }
-                const pnl = calculateProjectedLevelPnl({
+                return calculateProjectedLevelPnl({
                   entryPriceUsd: entryUsd,
-                  exitPriceUsd: targetPrice * quotePriceInUsd,
+                  exitPriceUsd: numVal * quotePriceInUsd,
                   quantity: qtyTotalForm,
-                  closePercent: closePct,
+                  closePercent: closePctNum,
                   direction: tipoOperacao,
                   leverage: activeMult,
                 });
-                return (acc ?? 0) + pnl;
-              }, null);
+              });
+
+              const filledTargetPnls = targetPnlValues.filter((val): val is number => val !== null);
+              const totalTargetPnlUsd =
+                filledTargetPnls.length > 0
+                  ? filledTargetPnls.reduce((sum, val) => sum + val, 0)
+                  : null;
+
+              const firstFilledTarget = targetConfigs.find((t) => parseToFloat(t.value) > 0);
+              const singleTargetPnlUsd =
+                totalTargetPnlUsd === null &&
+                firstFilledTarget &&
+                hasDirection &&
+                entryUsd > 0 &&
+                qtyTotalForm > 0
+                  ? calculateProjectedLevelPnl({
+                      entryPriceUsd: entryUsd,
+                      exitPriceUsd: parseToFloat(firstFilledTarget.value) * quotePriceInUsd,
+                      quantity: qtyTotalForm,
+                      closePercent: 100,
+                      direction: tipoOperacao,
+                      leverage: activeMult,
+                    })
+                  : null;
+
+              const projectedGrossPnl = totalTargetPnlUsd !== null ? totalTargetPnlUsd : singleTargetPnlUsd;
+              const pnlSourceLabel =
+                totalTargetPnlUsd !== null
+                  ? 'Alvos %'
+                  : singleTargetPnlUsd !== null && firstFilledTarget
+                  ? firstFilledTarget.label
+                  : null;
+              const projectedNetPnl =
+                projectedGrossPnl !== null ? projectedGrossPnl - valorTaxaUSD : null;
+              const marginBaseUsd =
+                resultados.investidoUSD > 0 ? resultados.investidoUSD : entryUsd * qtyTotalForm;
+              const notionalPositionUsd = isLeveraged
+                ? resultados.totalAlavancadoUSD > 0
+                  ? resultados.totalAlavancadoUSD
+                  : marginBaseUsd * activeMult
+                : marginBaseUsd;
+              const projectedRoiPct =
+                projectedNetPnl !== null && marginBaseUsd > 0
+                  ? (projectedNetPnl / marginBaseUsd) * 100
+                  : null;
 
               return (
-                <div className="flex flex-col gap-4">
-                  {/* ALVOS (6 ALVOS DE TAKE PROFIT + % DA POSIÇÃO + PNL) */}
+                <div className="flex flex-col gap-2.5">
+                  {/* ALVOS (6 ALVOS DE TAKE PROFIT + % DA POSIÇÃO NA MESMA LINHA + PNL) */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[11px] text-emerald-600 dark:text-emerald-400 font-normal flex items-center justify-between flex-wrap gap-1.5">
                       <span>Alvos (Take Profit)</span>
@@ -2734,7 +2797,7 @@ export default function NewTradeForm({
                         }>
                           {totalClosePct > 0
                             ? `Alocado na saída: ${Number(totalClosePct.toFixed(2))}%${overAllocated ? ' (máx. 100%)' : ''}`
-                            : 'Preço, % e PNL por alvo'}
+                            : 'Preço e % por alvo'}
                         </span>
                         {totalTargetPnlUsd !== null && (
                           <span className={totalTargetPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
@@ -2743,7 +2806,7 @@ export default function NewTradeForm({
                         )}
                       </span>
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                       {targetConfigs.map((item, index) => {
                         const hasError = !!errors[item.errorKey as keyof typeof errors];
                         const errorMessage = errors[item.errorKey as keyof typeof errors];
@@ -2752,74 +2815,66 @@ export default function NewTradeForm({
                         const closePctStr = alvosClosePct[index] || '';
                         const closePctNum = parseToFloat(closePctStr);
                         const closeQtyEst = qtyTotalForm > 0 && closePctNum > 0 ? (qtyTotalForm * closePctNum) / 100 : 0;
-                        const targetPnlUsd =
-                          hasDirection && entryUsd > 0 && numVal > 0 && qtyTotalForm > 0 && closePctNum > 0
-                            ? calculateProjectedLevelPnl({
-                                entryPriceUsd: entryUsd,
-                                exitPriceUsd: numVal * quotePriceInUsd,
-                                quantity: qtyTotalForm,
-                                closePercent: closePctNum,
-                                direction: tipoOperacao,
-                                leverage: activeMult,
-                              })
-                            : null;
+                        const targetPnlUsd = targetPnlValues[index];
 
                         return (
-                          <div key={index} className="flex flex-col relative group">
-                            <div className="relative">
+                          <div key={index} className="flex flex-col relative group min-w-0">
+                            <div className="flex items-center justify-between gap-1 px-0.5 mb-1">
+                              <span className="text-[10px] text-[var(--text-muted)] font-mono font-medium truncate">
+                                {item.label}
+                              </span>
+                              {pctDistance && (
+                                <span className="text-[9px] font-mono tabular-nums font-normal text-emerald-500 shrink-0">
+                                  {pctDistance}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 min-w-0">
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                placeholder={item.label}
+                                placeholder="Preço"
                                 value={item.value || ''}
                                 onChange={(e) => {
                                   const formatted = formatNumberInput(e.target.value);
                                   item.setter(formatted);
                                 }}
-                                className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono tabular-nums focus:outline-none transition-colors ${focusColor} ${hasError ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}`}
+                                className={`h-8 flex-1 min-w-0 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2 text-xs text-[var(--text-main)] font-mono tabular-nums focus:outline-none transition-colors ${focusColor} ${hasError ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}`}
                                 title={`${item.label}${hasError ? ': ' + errorMessage : ''}`}
                               />
-                            </div>
-                            <div className="flex items-center justify-between px-0.5 mt-0.5">
-                              <span className="text-[9px] text-[var(--text-muted)] font-mono font-medium">{item.label}</span>
-                              {pctDistance && (
-                                <span className="text-[9px] font-mono tabular-nums font-normal text-emerald-500">
-                                  {pctDistance}
+                              <div className="relative w-[54px] shrink-0">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  placeholder="0"
+                                  value={closePctStr}
+                                  onChange={(e) => {
+                                    const formatted = formatNumberInput(e.target.value, 3, 2);
+                                    const parsedVal = parseToFloat(formatted);
+                                    const nextVal = parsedVal > 100 ? '100' : formatted;
+                                    const targetPrices = [alvo1, alvo2, alvo3, alvo4, alvo5, alvo6].map((v) =>
+                                      parseToFloat(v)
+                                    );
+                                    setAlvosClosePct((prev) =>
+                                      recalculateTargetClosePercents({
+                                        currentPercents: prev,
+                                        targetPrices,
+                                        changedIndex: index,
+                                        rawValue: nextVal,
+                                      })
+                                    );
+                                  }}
+                                  className={`h-8 w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md pl-1.5 pr-4 text-[11px] text-[var(--text-main)] font-mono tabular-nums focus:outline-none transition-colors ${focusColor} ${overAllocated && closePctNum > 0 ? 'border-rose-500/60' : ''}`}
+                                  title={`Percentual da posição total para fechar no ${item.label}`}
+                                />
+                                <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-[var(--text-muted)] font-mono">
+                                  %
                                 </span>
-                              )}
-                            </div>
-                            <div className="relative mt-1">
-                              <input
-                                type="text"
-                                inputMode="decimal"
-                                placeholder="0"
-                                value={closePctStr}
-                                onChange={(e) => {
-                                  const formatted = formatNumberInput(e.target.value, 3, 2);
-                                  const parsedVal = parseToFloat(formatted);
-                                  const nextVal = parsedVal > 100 ? '100' : formatted;
-                                  const targetPrices = [alvo1, alvo2, alvo3, alvo4, alvo5, alvo6].map((v) =>
-                                    parseToFloat(v)
-                                  );
-                                  setAlvosClosePct((prev) =>
-                                    recalculateTargetClosePercents({
-                                      currentPercents: prev,
-                                      targetPrices,
-                                      changedIndex: index,
-                                      rawValue: nextVal,
-                                    })
-                                  );
-                                }}
-                                className={`w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md pl-2 pr-6 py-1 text-[11px] text-[var(--text-main)] font-mono tabular-nums focus:outline-none transition-colors ${focusColor} ${overAllocated && closePctNum > 0 ? 'border-rose-500/60' : ''}`}
-                                title={`Percentual da posição total para fechar no ${item.label}`}
-                              />
-                              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--text-muted)] font-mono">
-                                %
-                              </span>
+                              </div>
                             </div>
                             {targetPnlUsd !== null && (
                               <span
-                                className={`text-[9px] font-mono tabular-nums px-0.5 mt-0.5 truncate ${
+                                className={`text-[9px] font-mono tabular-nums px-0.5 mt-1 truncate ${
                                   targetPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
                                 }`}
                                 title={
@@ -2842,69 +2897,153 @@ export default function NewTradeForm({
                     </div>
                   </div>
 
-                  {/* STOP LOSS (PADRÃO VISUAL ALINHADO AOS ALVOS) */}
-                  <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--border-color)]/60">
-                    <label className="text-[11px] text-rose-600 dark:text-rose-400 font-normal flex items-center justify-between flex-wrap gap-1.5">
-                      <span>Stop Loss</span>
-                      <span className="text-[10px] text-[var(--text-muted)] font-normal">Proteção de capital</span>
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                      <div className="flex flex-col relative group">
-                        <div className="relative">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="Stop Loss"
-                            value={stopLoss || ''}
-                            onChange={(e) => {
-                              const formatted = formatNumberInput(e.target.value);
-                              setStopLoss(formatted);
-                            }}
-                            className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] font-mono tabular-nums focus:outline-none transition-colors ${focusColor} ${errors.stopLoss ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}`}
-                            title={`Stop Loss${errors.stopLoss ? ': ' + errors.stopLoss : ''}`}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between px-0.5 mt-0.5">
-                          <span className="text-[9px] text-[var(--text-muted)] font-mono font-medium">Stop</span>
-                          {stopPctDistance && (
-                            <span
-                              className={`text-[9px] font-mono tabular-nums font-normal ${
-                                stopNum > 0 && stopPnlUsd !== null && stopPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
-                              }`}
-                              title="Distância percentual até o Stop Loss"
-                            >
-                              {stopPctDistance}
+                  {/* STOP LOSS + FAIXA HORIZONTAL DE PRÉ-CÁLCULO EM UMA ÚNICA LINHA */}
+                  <div className="pt-2.5 border-t border-[var(--border-color)]/60">
+                    <div className="rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] px-3 py-2.5">
+                      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                        {/* Stop Loss (Preço + 100%) */}
+                        <div className="flex flex-col shrink-0 lg:w-[176px]">
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            <span className="text-[10px] uppercase tracking-wider text-rose-600 dark:text-rose-400 font-medium leading-none whitespace-nowrap">
+                              Stop Loss
+                            </span>
+                            {(stopPctDistance || stopPnlUsd !== null) && (
+                              <span className="flex items-center gap-1 text-[9px] font-mono tabular-nums leading-none whitespace-nowrap">
+                                {stopPctDistance && (
+                                  <span
+                                    className={
+                                      stopNum > 0 && stopPnlUsd !== null && stopPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                                    }
+                                    title="Distância percentual até o Stop Loss"
+                                  >
+                                    {stopPctDistance}
+                                  </span>
+                                )}
+                                {stopPnlUsd !== null && (
+                                  <span
+                                    className={stopPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'}
+                                    title={`Stop em 100%${qtyTotalForm > 0 ? ` (${formatPreciso(qtyTotalForm)} ${tickerLabel})` : ''}`}
+                                  >
+                                    {stopPctDistance ? '· ' : ''}
+                                    {stopPnlUsd >= 0 ? '+' : '-'}${Math.abs(stopPnlUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="Stop Loss"
+                              value={stopLoss || ''}
+                              onChange={(e) => {
+                                const formatted = formatNumberInput(e.target.value);
+                                setStopLoss(formatted);
+                              }}
+                              className={`h-8 flex-1 min-w-0 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2 text-xs text-[var(--text-main)] font-mono tabular-nums focus:outline-none transition-colors ${focusColor} ${errors.stopLoss ? 'border-rose-500 ring-1 ring-rose-500/30' : ''}`}
+                              title={`Stop Loss${errors.stopLoss ? ': ' + errors.stopLoss : ''}`}
+                            />
+                            <div className="relative w-[52px] shrink-0">
+                              <input
+                                type="text"
+                                readOnly
+                                tabIndex={-1}
+                                value="100"
+                                title="O Stop Loss encerra 100% da posição"
+                                className="h-8 w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-md pl-1.5 pr-4 text-[11px] text-[var(--text-main)] font-mono tabular-nums focus:outline-none cursor-default opacity-90"
+                              />
+                              <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-[var(--text-muted)] font-mono">
+                                %
+                              </span>
+                            </div>
+                          </div>
+                          {errors.stopLoss && (
+                            <span className="text-[9px] text-rose-500 font-mono mt-0.5 leading-tight truncate" title={errors.stopLoss}>
+                              {errors.stopLoss}
                             </span>
                           )}
                         </div>
-                        <div className="relative mt-1">
-                          <input
-                            type="text"
-                            readOnly
-                            tabIndex={-1}
-                            value="100"
-                            title="O Stop Loss encerra 100% da posição"
-                            className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md pl-2 pr-6 py-1 text-[11px] text-[var(--text-main)] font-mono tabular-nums focus:outline-none cursor-default opacity-90"
-                          />
-                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--text-muted)] font-mono">
-                            %
-                          </span>
+
+                        <div className="hidden lg:block w-px self-stretch bg-[var(--border-color)] shrink-0" />
+
+                        {/* Métricas de Pré-Cálculo (Nocional / Taxas / PNL / ROI) */}
+                        <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-3 gap-y-2 items-center">
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] block leading-none mb-1.5 truncate">
+                              Posição (Nocional){isLeveraged && activeMult > 1 ? ` · ${activeMult}x` : ''}
+                            </span>
+                            <span className="text-sm sm:text-[15px] font-bold font-mono tabular-nums text-[var(--text-main)] leading-tight block truncate">
+                              {notionalPositionUsd > 0 ? `$${formatSmart(notionalPositionUsd)}` : '$0.00'}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] block leading-none mb-1.5 truncate">
+                              Taxas Estimadas
+                            </span>
+                            <span className={`text-sm sm:text-[15px] font-bold font-mono tabular-nums leading-tight block truncate ${valorTaxaUSD > 0 ? 'text-amber-500' : 'text-[var(--text-main)]'}`}>
+                              {valorTaxaUSD > 0 ? `-$${formatSmart(valorTaxaUSD)}` : '$0.00'}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] block leading-none mb-1.5 truncate">
+                              PNL Bruto{pnlSourceLabel ? ` · ${pnlSourceLabel}` : ''}
+                            </span>
+                            <span
+                              className={`text-sm sm:text-[15px] font-bold font-mono tabular-nums leading-tight block truncate ${
+                                projectedGrossPnl === null
+                                  ? 'text-[var(--text-muted)]'
+                                  : projectedGrossPnl >= 0
+                                  ? 'text-emerald-500'
+                                  : 'text-rose-500'
+                              }`}
+                            >
+                              {projectedGrossPnl === null
+                                ? '—'
+                                : `${projectedGrossPnl >= 0 ? '+' : '-'}$${Math.abs(projectedGrossPnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] block leading-none mb-1.5 truncate">
+                              PNL Líquido Real
+                            </span>
+                            <span
+                              className={`text-sm sm:text-[15px] font-bold font-mono tabular-nums leading-tight block truncate ${
+                                projectedNetPnl === null
+                                  ? 'text-[var(--text-muted)]'
+                                  : projectedNetPnl >= 0
+                                  ? 'text-emerald-500'
+                                  : 'text-rose-500'
+                              }`}
+                            >
+                              {projectedNetPnl === null
+                                ? '—'
+                                : `${projectedNetPnl >= 0 ? '+' : '-'}$${Math.abs(projectedNetPnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] block leading-none mb-1.5 truncate">
+                              ROI s/ Margem
+                            </span>
+                            <span
+                              className={`text-sm sm:text-[15px] font-bold font-mono tabular-nums leading-tight block truncate ${
+                                projectedRoiPct === null
+                                  ? 'text-[var(--text-muted)]'
+                                  : projectedRoiPct >= 0
+                                  ? 'text-emerald-500'
+                                  : 'text-rose-500'
+                              }`}
+                            >
+                              {projectedRoiPct === null
+                                ? '—'
+                                : `${projectedRoiPct >= 0 ? '+' : ''}${projectedRoiPct.toFixed(2)}%`}
+                            </span>
+                          </div>
                         </div>
-                        {stopPnlUsd !== null && (
-                          <span
-                            className={`text-[9px] font-mono tabular-nums px-0.5 mt-0.5 truncate ${
-                              stopPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
-                            }`}
-                            title={`Stop em 100%${qtyTotalForm > 0 ? ` (${formatPreciso(qtyTotalForm)} ${tickerLabel})` : ''}`}
-                          >
-                            {stopPnlUsd >= 0 ? '+' : '-'}$ {Math.abs(stopPnlUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>
-                        )}
-                        {errors.stopLoss && (
-                          <span className="text-[9px] text-rose-500 font-mono mt-0.5 leading-tight truncate" title={errors.stopLoss}>
-                            {errors.stopLoss}
-                          </span>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -2915,11 +3054,11 @@ export default function NewTradeForm({
         </div>
 
         {/* Ações do Rodapé (Cópia dos botões Registrar e Limpar) */}
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleClearForm}
-            className="px-3 py-2 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs rounded-md cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className="h-8 px-3 border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs rounded-lg cursor-pointer transition-colors whitespace-nowrap shrink-0"
           >
             Limpar
           </button>
@@ -2983,11 +3122,11 @@ export default function NewTradeForm({
           const labelAtivo = (ativoBase || moeda || 'ATIVO').toUpperCase();
 
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-              <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 animate-fade-in">
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-2xl p-4 sm:p-5 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl">
 
                 {/* Header */}
-                <div className="flex items-center justify-between mb-4 pb-2 border-b border-[var(--border-color)]">
+                <div className="flex items-center justify-between mb-3 pb-2 border-b border-[var(--border-color)]">
                   <span className="text-xs font-semibold text-[var(--text-main)] flex items-center gap-2">
                     <Calculator className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     Calculadora de Risco & Posição
@@ -2995,21 +3134,21 @@ export default function NewTradeForm({
                   <button
                     type="button"
                     onClick={() => setShowModalRisco(false)}
-                    className="text-[var(--text-muted)] hover:text-[var(--text-main)] text-base font-normal transition-colors cursor-pointer"
+                    className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] text-sm font-normal transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
                 </div>
 
                 {/* Corpo */}
-                <div className="flex flex-col gap-4 text-xs">
+                <div className="flex flex-col gap-3 text-xs">
 
                   {/* SEÇÃO 1 — DADOS DE ENTRADA */}
                   <div>
-                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1">
                       Parâmetros da Operação
                     </span>
-                    <div className="grid grid-cols-2 gap-2.5 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-3 font-mono">
+                    <div className="grid grid-cols-2 gap-2 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-2.5 font-mono">
                       <div>
                         <span className="text-[10px] text-[var(--text-muted)]">Entrada</span>
                         <p className="text-[var(--text-main)] text-xs font-normal mt-0.5">
@@ -3039,7 +3178,7 @@ export default function NewTradeForm({
 
                   {/* SEÇÃO 2 — RISCO MÁXIMO */}
                   <div>
-                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1">
                       Risco Máximo Aceitável ($)
                     </span>
                     <input
@@ -3047,17 +3186,17 @@ export default function NewTradeForm({
                       placeholder="20"
                       value={riscoMaximo}
                       onChange={(e) => setRiscoMaximo(formatNumberInput(e.target.value))}
-                      className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
+                      className={`h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] font-mono focus:outline-none transition-colors ${focusColor}`}
                       autoFocus
                     />
                   </div>
 
                   {/* SEÇÃO 3 — STOPS DE REFERÊNCIA */}
                   <div>
-                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1">
                       Stops de Referência
                     </span>
-                    <div className="grid grid-cols-3 gap-2 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-2.5 font-mono">
+                    <div className="grid grid-cols-3 gap-2 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-2 font-mono">
                       <div className="bg-[var(--bg-surface)] p-2 rounded-lg border border-[var(--border-color)] text-center">
                         <span className="text-[9px] text-[var(--text-muted)] font-medium block">S1 (30%)</span>
                         <span className="text-[var(--text-main)] text-[11px] font-normal">
@@ -3081,10 +3220,10 @@ export default function NewTradeForm({
 
                   {/* SEÇÃO 4 — ALVOS */}
                   <div>
-                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1">
                       Alvos e Retorno Potencial
                     </span>
-                    <div className="flex flex-col gap-2 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-3 font-mono">
+                    <div className="flex flex-col gap-1.5 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-2.5 font-mono">
                       {[alvo1, alvo2, alvo3, alvo4, alvo5, alvo6]
                         .map((alvoStr, idx) => ({
                           idx,
@@ -3127,10 +3266,10 @@ export default function NewTradeForm({
 
                   {/* SEÇÃO 5 — RESULTADO */}
                   <div>
-                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)] font-normal block mb-1">
                       Sugestão de Dimensionamento
                     </span>
-                    <div className="flex flex-col gap-2 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-3 font-mono text-xs">
+                    <div className="flex flex-col gap-1.5 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-2.5 font-mono text-xs">
                       <div className="flex justify-between items-center">
                         <span className="text-[var(--text-muted)]">Quantidade (Margem):</span>
                         <span className="text-emerald-500 font-normal">
@@ -3161,11 +3300,11 @@ export default function NewTradeForm({
                   </div>
 
                   {/* SEÇÃO 6 — BOTÕES */}
-                  <div className="flex gap-2 mt-2">
+                  <div className="flex gap-2 mt-1">
                     {sugestaoQuantidade > 0 ? (
                       <button
                         type="button"
-                        className="flex-1 h-9 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md transition-colors cursor-pointer shadow-xs"
+                        className="flex-1 h-8 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md transition-colors cursor-pointer shadow-xs"
                         onClick={() => {
                           const valueToSet = sugestaoQuantidade.toFixed(sugestaoQuantidade < 1 ? 6 : 2);
                           handleExecucaoChange('quantidade', valueToSet);
@@ -3177,7 +3316,7 @@ export default function NewTradeForm({
                     ) : null}
                     <button
                       type="button"
-                      className="flex-1 h-9 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] text-xs font-normal rounded-md transition-colors cursor-pointer"
+                      className="flex-1 h-8 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] text-xs font-normal rounded-md transition-colors cursor-pointer"
                       onClick={() => setShowModalRisco(false)}
                     >
                       Fechar
@@ -3192,11 +3331,11 @@ export default function NewTradeForm({
 
         {/* Modal do Diário do Trade */}
         {showModalDiario && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-            <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-2xl p-6 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 animate-fade-in">
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-2xl p-4 sm:p-5 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
 
               {/* Header */}
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-[var(--border-color)]">
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-[var(--border-color)]">
                 <span className="text-xs font-semibold text-[var(--text-main)] flex items-center gap-2">
                   <BookOpen className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   Diário da Operação
@@ -3204,13 +3343,13 @@ export default function NewTradeForm({
                 <button
                   type="button"
                   onClick={() => setShowModalDiario(false)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] text-base font-normal cursor-pointer transition-colors"
+                  className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] text-sm font-normal cursor-pointer transition-colors"
                 >
                   ✕
                 </button>
               </div>
 
-              <div className="flex flex-col gap-4 text-xs">
+              <div className="flex flex-col gap-3 text-xs">
 
                 {/* ESTRATÉGIA */}
                 <div className="space-y-2">
@@ -3222,7 +3361,7 @@ export default function NewTradeForm({
                       <select
                         value={estrategia}
                         onChange={(e) => setEstrategia(e.target.value)}
-                        className={`w-full h-10 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 cursor-pointer text-xs focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
+                        className={`w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 cursor-pointer text-xs focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
                       >
                         {strategies.map((strat) => (
                           <option key={strat.id} value={strat.name} className="bg-white text-zinc-900 dark:bg-[#111726] dark:text-zinc-100">
@@ -3234,7 +3373,7 @@ export default function NewTradeForm({
                     <button
                       type="button"
                       onClick={handleAddStrategy}
-                      className="h-10 px-4 flex items-center justify-center rounded-lg font-normal text-sm cursor-pointer transition-colors border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] text-[var(--text-main)]"
+                      className="h-8 px-3 flex items-center justify-center rounded-lg font-normal text-sm cursor-pointer transition-colors border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] text-[var(--text-main)]"
                       title="Nova Estratégia"
                     >
                       {isAddingStrategy ? '✕' : '+'}
@@ -3279,7 +3418,7 @@ export default function NewTradeForm({
                     </span>
                     <div className="flex flex-col gap-2">
                       <select
-                        className={`h-10 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 cursor-pointer text-xs focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
+                        className={`h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 cursor-pointer text-xs focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
                         value={gatilhoEntrada}
                         onChange={(e) => setGatilhoEntrada(e.target.value)}
                       >
@@ -3297,11 +3436,11 @@ export default function NewTradeForm({
                         <option value="OUTRO" className="bg-white text-zinc-900 dark:bg-[#111726] dark:text-zinc-100">Outro</option>
                       </select>
                       <textarea
-                        rows={4}
+                        rows={3}
                         placeholder="Contexto de mercado no momento da entrada..."
                         value={analiseContexto}
                         onChange={(e) => setAnaliseContexto(e.target.value)}
-                        className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg p-3 resize-none text-xs placeholder:text-[var(--text-muted)] focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
+                        className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg p-2.5 resize-none text-xs placeholder:text-[var(--text-muted)] focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
                       />
                     </div>
                   </div>
@@ -3311,7 +3450,7 @@ export default function NewTradeForm({
                     <span className="text-[11px] text-[var(--text-muted)] font-normal mb-2 block">
                       Disciplina & Execução
                     </span>
-                    <div className="flex flex-col gap-2 bg-[var(--bg-surface-subtle)] rounded-xl p-3 border border-[var(--border-color)] space-y-1">
+                    <div className="flex flex-col gap-2 bg-[var(--bg-surface-subtle)] rounded-xl p-2.5 border border-[var(--border-color)] space-y-1">
                       
                       {/* Acertou o setup */}
                       <div className="flex items-center justify-between">
@@ -3399,7 +3538,7 @@ export default function NewTradeForm({
                   <span className="text-[11px] text-[var(--text-muted)] font-normal mb-2 block">
                     Avaliação & Sentimento
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[var(--bg-surface-subtle)] rounded-xl p-3 border border-[var(--border-color)]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[var(--bg-surface-subtle)] rounded-xl p-2.5 border border-[var(--border-color)]">
                     
                     {/* Estrelas */}
                     <div>
@@ -3456,7 +3595,7 @@ export default function NewTradeForm({
                       <div className="flex flex-col gap-1">
                         <button
                           type="button"
-                          className={`w-full py-1 px-2 rounded-lg text-xs font-normal cursor-pointer border transition-colors ${
+                          className={`w-full h-8 px-2 rounded-lg text-xs font-normal cursor-pointer border transition-colors ${
                             disciplinaTrade === 'SEGUIU' ? 'bg-emerald-600 text-white border-emerald-600' : 'border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
                           onClick={() => setDisciplinaTrade(disciplinaTrade === 'SEGUIU' ? null : 'SEGUIU')}
@@ -3465,7 +3604,7 @@ export default function NewTradeForm({
                         </button>
                         <button
                           type="button"
-                          className={`w-full py-1 px-2 rounded-lg text-xs font-normal cursor-pointer border transition-colors ${
+                          className={`w-full h-8 px-2 rounded-lg text-xs font-normal cursor-pointer border transition-colors ${
                             disciplinaTrade === 'DESVIOU' ? 'bg-amber-600 text-white border-amber-600' : 'border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
                           onClick={() => setDisciplinaTrade(disciplinaTrade === 'DESVIOU' ? null : 'DESVIOU')}
@@ -3474,7 +3613,7 @@ export default function NewTradeForm({
                         </button>
                         <button
                           type="button"
-                          className={`w-full py-1 px-2 rounded-lg text-xs font-normal cursor-pointer border transition-colors ${
+                          className={`w-full h-8 px-2 rounded-lg text-xs font-normal cursor-pointer border transition-colors ${
                             disciplinaTrade === 'IGNOROU' ? 'bg-rose-600 text-white border-rose-600' : 'border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
                           onClick={() => setDisciplinaTrade(disciplinaTrade === 'IGNOROU' ? null : 'IGNOROU')}
@@ -3489,12 +3628,12 @@ export default function NewTradeForm({
 
                 {/* ─── Lição Aprendida ─── */}
                 <div>
-                  <span className="text-[11px] text-[var(--text-muted)] font-normal mb-1.5 block">
+                  <span className="text-[11px] text-[var(--text-muted)] font-normal mb-1 block">
                     Aprendizado & Reflexão
                   </span>
                   <textarea
-                    rows={3}
-                    className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl p-3 resize-none text-xs placeholder:text-[var(--text-muted)] focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
+                    rows={2}
+                    className={`w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl p-2.5 resize-none text-xs placeholder:text-[var(--text-muted)] focus:outline-none text-[var(--text-main)] transition-colors ${focusColor}`}
                     placeholder="O que você aprendeu com esta operação?"
                     value={licaoAprendida}
                     onChange={(e) => setLicaoAprendida(e.target.value)}
@@ -3502,17 +3641,17 @@ export default function NewTradeForm({
                 </div>
 
                 {/* Botões do modal */}
-                <div className="flex gap-2 pt-3 border-t border-[var(--border-color)]">
+                <div className="flex gap-2 pt-2.5 border-t border-[var(--border-color)]">
                   <button
                     type="button"
-                    className="flex-1 h-9 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md transition-colors cursor-pointer shadow-xs"
+                    className="flex-1 h-8 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md transition-colors cursor-pointer shadow-xs"
                     onClick={() => setShowModalDiario(false)}
                   >
                     Salvar Análise
                   </button>
                   <button
                     type="button"
-                    className="flex-1 h-9 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] text-xs font-normal rounded-md transition-colors cursor-pointer"
+                    className="flex-1 h-8 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] text-xs font-normal rounded-md transition-colors cursor-pointer"
                     onClick={() => setShowModalDiario(false)}
                   >
                     Fechar

@@ -117,3 +117,69 @@ export function downloadBitgetCsvFile() {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export const BITGET_PRINCIPAL_ACCOUNT_ID = 'inst-bitget-default';
+export const BITGET_PRINCIPAL_ACCOUNT_NAME = 'Conta Principal';
+
+const bitgetHoldPrincipal20261215Raw: Array<{
+  moeda: string;
+  quantidade: number;
+  disponivel: number;
+  preco_compra: number;
+}> = [
+  { moeda: 'BTC', quantidade: 0.01136193, disponivel: 0.01136193, preco_compra: 45268.37 },
+  { moeda: 'LINK', quantidade: 51.62905479, disponivel: 51.62905479, preco_compra: 7.08 },
+  { moeda: 'SOL', quantidade: 1.63605844, disponivel: 1.63605844, preco_compra: 56.02 },
+  { moeda: 'BGB', quantidade: 57.70709717, disponivel: 57.70709717, preco_compra: 1.2091 },
+  { moeda: 'USDT', quantidade: 51.68566989, disponivel: 51.68566989, preco_compra: 1 },
+  { moeda: 'PENDLE', quantidade: 19.64197424, disponivel: 19.64197424, preco_compra: 0.864 },
+  { moeda: 'AERO', quantidade: 51.78389292, disponivel: 51.78389292, preco_compra: 0.3249 },
+  { moeda: 'DOT', quantidade: 14.73647031, disponivel: 12.73417031, preco_compra: 0.5399 },
+  { moeda: 'ETH', quantidade: 0.00276684, disponivel: 0.00016684, preco_compra: 2996.56 },
+  { moeda: 'ADA', quantidade: 21.97682799, disponivel: 21.97682799, preco_compra: 0 },
+  { moeda: 'POL', quantidade: 45.01681825, disponivel: 27.93681825, preco_compra: 0 },
+  { moeda: 'GMX', quantidade: 0.38, disponivel: 0, preco_compra: 43.08 },
+  { moeda: 'LUNC', quantidade: 56544.84, disponivel: 56544.84, preco_compra: 0 },
+  { moeda: 'ORDI', quantidade: 0.997, disponivel: 0, preco_compra: 82.655 },
+  { moeda: 'INJ', quantidade: 0.40703824, disponivel: 0.40703824, preco_compra: 0 },
+  { moeda: 'CAKE', quantidade: 1.2692, disponivel: 0, preco_compra: 4.273 },
+  { moeda: 'KNC', quantidade: 19.7474, disponivel: 0, preco_compra: 0.8379 },
+  { moeda: 'FET', quantidade: 18.07868118, disponivel: 18.07868118, preco_compra: 0 },
+  { moeda: 'ARB', quantidade: 13.003278, disponivel: 0.023278, preco_compra: 2.04046 },
+  { moeda: 'ETC', quantidade: 0.23566087, disponivel: 0.23566087, preco_compra: 0 },
+  { moeda: 'IMX', quantidade: 14.7299, disponivel: 4.7619, preco_compra: 2.8732 },
+  { moeda: 'LDO', quantidade: 3.9974, disponivel: 0, preco_compra: 0 },
+  { moeda: 'GRAM', quantidade: 0.99190812, disponivel: 0.99190812, preco_compra: 0 },
+  { moeda: 'DOGS', quantidade: 32183.87, disponivel: 32183.87, preco_compra: 0 },
+  { moeda: 'AXS', quantidade: 0.9991, disponivel: 0, preco_compra: 9.579 },
+  { moeda: 'MINA', quantidade: 13.97, disponivel: 0, preco_compra: 0.98346 },
+  { moeda: 'ENJ', quantidade: 29.8, disponivel: 0, preco_compra: 0.36815 },
+];
+
+export const bitgetHoldPrincipalRecords20261215: Hold[] = bitgetHoldPrincipal20261215Raw.map((item, index) => {
+  const invested = item.preco_compra > 0 ? Number((item.quantidade * item.preco_compra).toFixed(2)) : 0;
+  const locked = Math.max(0, Number((item.quantidade - item.disponivel).toFixed(8)));
+  const notesParts = ['BitGet Hold · Conta Principal'];
+  if (locked > 1e-8) {
+    notesParts.push(`Disp: ${item.disponivel}`);
+  }
+  if (item.preco_compra === 0) {
+    notesParts.push('Custo não informado');
+  }
+  return {
+    id: `bitget-hold-principal-v2-20261215-${index + 1}-${item.moeda.toLowerCase()}`,
+    data_hora: '2026-12-15T12:00:00Z',
+    exchange: 'BitGet',
+    conta_corretora_id: BITGET_PRINCIPAL_ACCOUNT_ID,
+    conta_corretora_nome: BITGET_PRINCIPAL_ACCOUNT_NAME,
+    moeda: item.moeda,
+    tipo: 'Compra' as const,
+    tipo_posicao: 'Long' as const,
+    preco_compra: item.preco_compra,
+    quantidade: item.quantidade,
+    valor_investido: invested,
+    ordem_sequencia: index + 1,
+    notas: notesParts.join(' · '),
+  };
+});
+

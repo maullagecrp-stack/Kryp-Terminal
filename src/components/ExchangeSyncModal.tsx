@@ -358,15 +358,15 @@ export default function ExchangeSyncModal({
       <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
         
         {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-[var(--border-color)] bg-[var(--bg-surface-subtle)] flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="px-4 py-3 border-b border-[var(--border-color)] bg-[var(--bg-surface-subtle)] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
             <div
-              className="w-3.5 h-10 rounded-full shrink-0 shadow-xs"
+              className="w-3 h-8 rounded-full shrink-0 shadow-xs"
               style={{ backgroundColor: institution.cor_hex }}
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-normal text-[var(--text-main)]">
+                <h2 className="text-sm font-normal text-[var(--text-main)]">
                   Central de Sincronização & Seleção de Contas
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-normal bg-emerald-500/10 text-emerald-500 border border-emerald-500/30">
@@ -385,17 +385,17 @@ export default function ExchangeSyncModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] rounded-lg transition-colors cursor-pointer"
+            className="h-8 w-8 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] rounded-md transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs text-[var(--text-main)]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 text-xs text-[var(--text-main)]">
           
           {/* Card de Status da Conexão */}
-          <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
             <div className="flex items-start gap-3">
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                 testResult?.success
@@ -478,7 +478,7 @@ export default function ExchangeSyncModal({
                     onClose();
                     onEditInstitution(institution);
                   }}
-                  className="px-3 py-2 rounded-lg font-normal text-xs flex items-center gap-1.5 transition-colors cursor-pointer bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] shadow-xs"
+                  className="btn-secondary text-xs"
                   title="Editar chave API, Secret ou Passphrase da instituição"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-amber-500" />
@@ -489,7 +489,7 @@ export default function ExchangeSyncModal({
               <button
                 onClick={handleTestConnection}
                 disabled={testingConnection || !hasCredentials}
-                className={`px-3 py-2 rounded-lg font-normal text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                className={`h-8 px-3 rounded-md font-normal text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
                   hasCredentials
                     ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-xs'
                     : 'opacity-50 cursor-not-allowed bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-color)]'
@@ -511,7 +511,7 @@ export default function ExchangeSyncModal({
           </div>
 
           {/* PAINEL DE SELEÇÃO: CONTA / SUBCONTA E TIPO DE DADOS */}
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3 sm:p-3.5 shadow-xs space-y-3">
             
             {/* 1. SELEÇÃO DA CONTA / SUBCONTA (SPOT, FUTUROS, BOTS, FUNDING) */}
             <div>
@@ -568,7 +568,7 @@ export default function ExchangeSyncModal({
                 <label className="block text-[11px] font-normal text-[var(--text-muted)] mb-1.5">
                   Tipo de Registro
                 </label>
-                <div className="grid grid-cols-2 gap-1.5 bg-[var(--bg-input)] p-1 rounded-lg border border-[var(--border-color)]">
+                <div className="grid grid-cols-2 gap-1 bg-[var(--bg-input)] h-8 p-0.5 rounded-lg border border-[var(--border-color)]">
                   <button
                     type="button"
                     onClick={() => {
@@ -576,7 +576,7 @@ export default function ExchangeSyncModal({
                       setFetchedTrades([]);
                       setFetchedBalances([]);
                     }}
-                    className={`py-1.5 px-2 rounded-md font-normal text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                    className={`h-7 px-2 rounded-md font-normal text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                       dataType === 'balances'
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -592,7 +592,7 @@ export default function ExchangeSyncModal({
                       setFetchedTrades([]);
                       setFetchedBalances([]);
                     }}
-                    className={`py-1.5 px-2 rounded-md font-normal text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                    className={`h-7 px-2 rounded-md font-normal text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                       dataType === 'trades'
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -614,7 +614,7 @@ export default function ExchangeSyncModal({
                     <select
                       value={timeframe}
                       onChange={(e) => setTimeframe(e.target.value as any)}
-                      className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-500 cursor-pointer"
+                      className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs focus:outline-none focus:border-emerald-500 cursor-pointer"
                     >
                       <option value="7d">Últimos 7 dias</option>
                       <option value="30d">Últimos 30 dias</option>
@@ -627,7 +627,7 @@ export default function ExchangeSyncModal({
                     <label className="block text-[11px] font-normal text-[var(--text-muted)] mb-1.5">
                       Filtro de Saldos
                     </label>
-                    <label className="flex items-center gap-2 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-2 cursor-pointer hover:border-emerald-500/40 transition-colors">
+                    <label className="flex items-center gap-2 h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 cursor-pointer hover:border-emerald-500/40 transition-colors">
                       <input
                         type="checkbox"
                         checked={hideSmallBalances}
@@ -651,12 +651,12 @@ export default function ExchangeSyncModal({
                     placeholder="ex: BTC, ETH, SOL, BGB..."
                     value={coinFilter}
                     onChange={(e) => setCoinFilter(e.target.value.toUpperCase())}
-                    className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-xs uppercase font-mono focus:outline-none focus:border-emerald-500"
+                    className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-7 text-xs uppercase font-mono focus:outline-none focus:border-emerald-500"
                   />
                   {coinFilter && (
                     <button
                       onClick={() => setCoinFilter('')}
-                      className="absolute right-2.5 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)]"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -667,7 +667,7 @@ export default function ExchangeSyncModal({
             </div>
 
             {/* BOTÃO PRINCIPAL DE CONSULTAR API */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2">
               <span className="text-[11px] text-[var(--text-muted)]">
                 Consulta em tempo real na conta <strong>{getCategoryLabel(accountCategory)}</strong>
               </span>
@@ -676,16 +676,16 @@ export default function ExchangeSyncModal({
                 type="button"
                 onClick={handleFetchData}
                 disabled={loadingData || !hasCredentials}
-                className="w-full sm:w-auto px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-normal rounded-md cursor-pointer transition-colors text-xs flex items-center justify-center gap-2 shadow-xs"
+                className="w-full sm:w-auto h-8 px-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-normal rounded-md cursor-pointer transition-colors text-xs flex items-center justify-center gap-1.5 shadow-xs"
               >
                 {loadingData ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     Consultando API...
                   </>
                 ) : (
                   <>
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className="w-3.5 h-3.5" />
                     Buscar Dados
                   </>
                 )}
@@ -694,10 +694,10 @@ export default function ExchangeSyncModal({
           </div>
 
           {/* PAINEL DE DADOS OBTIDOS COM REVISÃO E SELEÇÃO */}
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3 sm:p-3.5 shadow-xs space-y-3">
             
             {/* Cabeçalho dos Resultados e Métricas */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-color)] pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[var(--border-color)] pb-2.5">
               <div>
                 <h3 className="text-xs font-normal text-[var(--text-main)] flex items-center gap-2">
                   <Layers className="w-4 h-4 text-emerald-500" />
@@ -935,7 +935,7 @@ export default function ExchangeSyncModal({
         </div>
 
         {/* Modal Footer: Botões de Inserção */}
-        <div className="p-4 sm:p-5 border-t border-[var(--border-color)] bg-[var(--bg-surface-subtle)] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="px-4 py-2.5 border-t border-[var(--border-color)] bg-[var(--bg-surface-subtle)] flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="text-[11px] text-[var(--text-muted)]">
             {selectedIds.size > 0 ? (
               <span className="font-normal text-emerald-600 dark:text-emerald-400">
@@ -949,7 +949,7 @@ export default function ExchangeSyncModal({
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               onClick={onClose}
-              className="flex-1 sm:flex-none px-3 py-1.5 rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs transition-colors cursor-pointer"
+              className="flex-1 sm:flex-none h-8 px-3 rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium text-xs transition-colors cursor-pointer"
             >
               Cancelar
             </button>
@@ -957,7 +957,7 @@ export default function ExchangeSyncModal({
             <button
               onClick={handleInsertIntoTradeDesk}
               disabled={selectedIds.size === 0}
-              className="flex-1 sm:flex-none px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-normal rounded-md transition-colors cursor-pointer text-xs flex items-center justify-center gap-1.5 shadow-xs"
+              className="flex-1 sm:flex-none h-8 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-normal rounded-md transition-colors cursor-pointer text-xs flex items-center justify-center gap-1.5 shadow-xs"
             >
               <TrendingUp className="w-3.5 h-3.5" />
               Inserir na Trade Desk ({selectedIds.size})
@@ -966,7 +966,7 @@ export default function ExchangeSyncModal({
             <button
               onClick={handleInsertIntoHoldDesk}
               disabled={selectedIds.size === 0}
-              className="flex-1 sm:flex-none px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white font-normal rounded-md transition-colors cursor-pointer text-xs flex items-center justify-center gap-1.5 shadow-xs"
+              className="flex-1 sm:flex-none h-8 px-3 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white font-normal rounded-md transition-colors cursor-pointer text-xs flex items-center justify-center gap-1.5 shadow-xs"
             >
               <Briefcase className="w-3.5 h-3.5" />
               Inserir na Hold Desk ({selectedIds.size})

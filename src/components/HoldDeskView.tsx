@@ -1089,11 +1089,11 @@ export default function HoldDeskView({
   }, [portfolioPositions, filteredClosedCycles]);
 
   return (
-    <div id="hold-desk-view-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 text-[var(--text-main)] font-sans">
+    <div id="hold-desk-view-container" className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-2.5 text-[var(--text-main)] font-sans">
       
       {/* ─── 1. CARD ÚNICO COMPACTO: TÍTULO + 3 KPIs + AÇÕES ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 transition-colors">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl px-3.5 py-2.5 sm:py-3 transition-colors">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
           {/* Título + Ações Mobile */}
           <div className="flex items-center justify-between lg:justify-start gap-2 shrink-0">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
@@ -1102,9 +1102,9 @@ export default function HoldDeskView({
             <div className="flex items-center gap-1.5 lg:hidden">
               <button
                 onClick={onLaunchHoldClick}
-                className="btn-primary !py-1 !px-2.5 text-[11px] whitespace-nowrap"
+                className="btn-primary text-xs whitespace-nowrap"
               >
-                <Plus className="w-3 h-3 stroke-[2.5]" />
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span>Novo Hold</span>
               </button>
             </div>
@@ -1113,35 +1113,35 @@ export default function HoldDeskView({
           {/* 3 Indicadores Inline */}
           <div className="grid grid-cols-3 flex-1 items-center gap-y-2 sm:gap-y-0 divide-x divide-[var(--border-color)] lg:border-x lg:border-[var(--border-color)] lg:px-1 border-t border-[var(--border-color)] pt-2 lg:border-t-0 lg:pt-0">
             {/* KPI 1: Investido */}
-            <div className="pr-2 sm:px-3 flex flex-col justify-center">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="pr-2 sm:px-3.5 flex flex-col justify-center">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Investido
               </span>
-              <span className="text-[13px] font-semibold tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
+              <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
                 ${summaryMetrics.totalInvested.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
 
             {/* KPI 2: Patrimônio */}
-            <div className="px-2 sm:px-3 flex flex-col justify-center">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="px-2 sm:px-3.5 flex flex-col justify-center">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Patrimônio
               </span>
-              <span className="text-[13px] font-semibold tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
+              <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
                 ${summaryMetrics.totalCurrent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
 
             {/* KPI 3: Resultado */}
-            <div className="pl-2 sm:px-3 flex flex-col justify-center min-w-0">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="pl-2 sm:px-3.5 flex flex-col justify-center min-w-0">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Resultado{summaryMetrics.closedCyclesCount > 0 ? ` · ${summaryMetrics.closedCyclesCount} fech.` : ''}
               </span>
               <div className="flex items-baseline gap-1.5 leading-tight truncate">
-                <span className={`text-[13px] font-semibold tracking-tight tabular-nums ${summaryMetrics.netPnLValue >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                <span className={`text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums ${summaryMetrics.netPnLValue >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                   {summaryMetrics.netPnLValue >= 0 ? '+' : '-'}${Math.abs(summaryMetrics.netPnLValue).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
-                <span className={`text-[10px] tabular-nums ${summaryMetrics.netPnLValue >= 0 ? 'text-emerald-500/80' : 'text-rose-500/80'}`}>
+                <span className={`text-[11px] font-medium tabular-nums ${summaryMetrics.netPnLValue >= 0 ? 'text-emerald-500/80' : 'text-rose-500/80'}`}>
                   {summaryMetrics.netPnLValue >= 0 ? '+' : ''}{summaryMetrics.netPnLPct.toFixed(2)}%
                 </span>
               </div>
@@ -1152,7 +1152,7 @@ export default function HoldDeskView({
           <div className="hidden lg:flex items-center gap-1.5 shrink-0">
             <button
               onClick={onLaunchHoldClick}
-              className="btn-primary !py-1.5 !px-3 text-xs whitespace-nowrap"
+              className="btn-primary text-xs whitespace-nowrap"
               id="btn-launch-hold"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1163,10 +1163,10 @@ export default function HoldDeskView({
       </div>
 
       {/* 2. Card Único: Toolbar Integrada + Tabela Posições Ativas (Padrão Trades) */}
-      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 mb-3 pb-2.5 border-b border-[var(--border-color)]">
+      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[var(--border-color)]">
           {/* Esquerda: Resumo inline + Atualizar */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-xs font-normal">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-normal">
             <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
               {portfolioPositions.length} {portfolioPositions.length === 1 ? 'ativo' : 'ativos'}
               {portfolioPositions.length !== allCalculatedPositions.length ? ` de ${allCalculatedPositions.length}` : ''}
@@ -1175,7 +1175,7 @@ export default function HoldDeskView({
             <button
               onClick={() => handleRefreshPrices(false)}
               disabled={isRefreshingPrices}
-              className="px-2 py-1 text-[11px] rounded-md bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-[var(--text-main)] hover:text-blue-500 transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
+              className="h-8 px-2.5 text-xs rounded-md bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-[var(--text-main)] hover:text-blue-500 transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
               title={`Atualização automática a cada 15 min${lastPriceUpdateTime ? ` · Última: ${formatDateTimeDDMMAAHHMM(lastPriceUpdateTime)}` : ''}`}
             >
               <RefreshCw className={`w-3 h-3 text-blue-500 ${isRefreshingPrices ? 'animate-spin' : ''}`} />
@@ -1186,19 +1186,19 @@ export default function HoldDeskView({
           {/* Direita: Filtros compactos (padrão Trades) */}
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="relative shrink-0">
-              <Search className="w-3.5 h-3.5 text-[var(--text-subtle)] absolute left-2.5 top-2" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-subtle)] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 maxLength={25}
                 placeholder="Buscar ativo..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-6 py-1 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 transition-colors font-normal"
+                className="h-8 pl-8 pr-6 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 transition-colors font-normal"
               />
               {searchQuery && (
                 <button 
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-1.5 top-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   title="Limpar busca"
                 >
                   <X className="w-3 h-3" />
@@ -1213,7 +1213,7 @@ export default function HoldDeskView({
                 setAccountFilter('Todos');
               }}
               aria-label="Filtrar por corretora"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] py-1 px-2 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] px-2.5 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Todas Corretoras</option>
               {availableExchanges.map(name => (
@@ -1225,7 +1225,7 @@ export default function HoldDeskView({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] py-1 px-2 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal max-w-[190px]"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] px-2.5 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal max-w-[190px]"
             >
               <option value="Todos">Todas Contas</option>
               {availableAccounts.map(acc => (
@@ -1237,7 +1237,7 @@ export default function HoldDeskView({
               value={sideFilter}
               onChange={(e) => setSideFilter(e.target.value as 'Todos' | 'Long' | 'Short')}
               aria-label="Filtrar por posição"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] py-1 px-2 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] px-2.5 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Long e Short</option>
               <option value="Long">Long</option>
@@ -1248,7 +1248,7 @@ export default function HoldDeskView({
               value={pnlFilter}
               onChange={(e) => setPnlFilter(e.target.value as any)}
               aria-label="Filtrar por resultado"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] py-1 px-2 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] px-2.5 rounded-md text-[var(--text-main)] text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Todos Resultados</option>
               <option value="Lucro">No Lucro</option>
@@ -1264,7 +1264,7 @@ export default function HoldDeskView({
                   setSideFilter('Todos');
                   setPnlFilter('Todos');
                 }}
-                className="py-1 px-2 text-xs rounded-md bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer flex items-center gap-1"
+                className="h-8 px-2.5 text-xs rounded-md bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer flex items-center gap-1"
                 title="Limpar filtros"
               >
                 <X className="w-3 h-3" />
@@ -1276,7 +1276,7 @@ export default function HoldDeskView({
 
         {/* Barra contextual de seleção múltipla (Posições Ativas) */}
         {selectedPositionKeys.size > 0 && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-2.5 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-main)] tabular-nums">
               <strong>{selectedPositionKeys.size}</strong>{' '}
               {selectedPositionKeys.size === 1 ? 'ativo selecionado' : 'ativos selecionados'}
@@ -1284,11 +1284,11 @@ export default function HoldDeskView({
                 ? ` (${selectedPositionTxIds.length} registros)`
                 : ''}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedPositionKeys(new Set())}
-                className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               >
                 Limpar seleção
               </button>
@@ -1302,7 +1302,7 @@ export default function HoldDeskView({
                     message: `Tem certeza de que deseja remover ${selectedPositionTxIds.length} ${selectedPositionTxIds.length === 1 ? 'registro de Hold selecionado' : 'registros de Hold selecionados'}? Esta ação não pode ser desfeita.`,
                   })
                 }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Excluir selecionados ({selectedPositionKeys.size})</span>
@@ -1397,7 +1397,7 @@ export default function HoldDeskView({
                         <button
                           type="button"
                           onClick={() => toggleExpandTotal(pos.moeda)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                         >
                           <span>Detalhes</span>
                           {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -1405,7 +1405,7 @@ export default function HoldDeskView({
                         <button
                           type="button"
                           onClick={() => handleEditRecords(pos.moeda, pos.txRecords)}
-                          className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                          className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                           title="Editar"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -1423,7 +1423,7 @@ export default function HoldDeskView({
                                   : `Tem certeza de que deseja remover todos os ${pos.txIds.length} registros ativos de Hold em ${pos.moeda}?`,
                             })
                           }
-                          className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                          className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
                           title="Excluir"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1852,8 +1852,8 @@ export default function HoldDeskView({
 
       {/* 4B. Tabela de Posições Fechadas no Hold */}
       {closedHoldCycles.length > 0 && (
-        <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
-          <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[var(--border-color)]">
+        <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
+          <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[var(--border-color)]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
               <h2 className="text-xs font-semibold text-[var(--text-main)]">Posições Fechadas</h2>
@@ -1956,8 +1956,8 @@ export default function HoldDeskView({
       )}
 
       {/* 5. Tabela de Histórico de Transações (Movimentações — Padrão Trades) */}
-      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
-        <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[var(--border-color)]">
+      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
+        <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <h2 className="text-xs font-semibold text-[var(--text-main)]">Movimentações</h2>
@@ -1967,16 +1967,16 @@ export default function HoldDeskView({
 
         {/* Barra contextual de seleção múltipla (Movimentações) */}
         {selectedMovementIds.size > 0 && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-2.5 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-main)] tabular-nums">
               <strong>{selectedMovementIds.size}</strong>{' '}
               {selectedMovementIds.size === 1 ? 'registro selecionado' : 'registros selecionados'}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedMovementIds(new Set())}
-                className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               >
                 Limpar seleção
               </button>
@@ -1991,7 +1991,7 @@ export default function HoldDeskView({
                     message: `Tem certeza de que deseja remover ${ids.length} ${ids.length === 1 ? 'registro de movimentação' : 'registros de movimentações'}? O preço médio e as métricas dos ativos serão recalculados.`,
                   });
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Excluir selecionados ({selectedMovementIds.size})</span>
@@ -2183,9 +2183,9 @@ export default function HoldDeskView({
 
       {/* MODAL DE SELEÇÃO PARA EDITAR QUANDO HÁ MÚLTIPLOS REGISTROS */}
       {editPickerRecords && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3.5">
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-color)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-lg w-full p-4 sm:p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
               <div className="flex items-center gap-2">
                 <CryptoTokenIcon ticker={editPickerRecords.moeda} size={20} />
                 <div>
@@ -2200,7 +2200,7 @@ export default function HoldDeskView({
               <button
                 type="button"
                 onClick={() => setEditPickerRecords(null)}
-                className="text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer p-1"
+                className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
@@ -2214,7 +2214,7 @@ export default function HoldDeskView({
                 return (
                   <div
                     key={rec.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-[var(--bg-surface-subtle)]/60 text-xs tabular-nums"
+                    className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-[var(--bg-surface-subtle)]/60 text-xs tabular-nums"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -2239,7 +2239,7 @@ export default function HoldDeskView({
                         setEditPickerRecords(null);
                         onEditHold(rec);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-blue-500/50 text-[var(--text-main)] hover:text-blue-400 text-[11px] transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-blue-500/50 text-[var(--text-main)] hover:text-blue-400 text-xs transition-colors cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3 h-3" />
                       <span>Editar</span>
@@ -2254,10 +2254,10 @@ export default function HoldDeskView({
 
       {/* MODAL DE CONFIRMAÇÃO: EXCLUIR REGISTRO(S) */}
       {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-sm w-full p-4 sm:p-5 shadow-2xl space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4" />
               </div>
               <div>
@@ -2274,14 +2274,14 @@ export default function HoldDeskView({
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-normal text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] transition-colors cursor-pointer"
+                className="btn-secondary text-xs"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={() => executeDeleteIds(deleteConfirm.ids)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
+                className="h-8 px-3 rounded-md text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
               >
                 Remover
               </button>

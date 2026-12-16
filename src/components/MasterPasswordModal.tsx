@@ -103,13 +103,13 @@ export default function MasterPasswordModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4 font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl max-w-md w-full p-4 sm:p-5 shadow-2xl space-y-3 font-sans">
         
         {/* Cabeçalho */}
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-            {mode === 'set' ? <KeyRound className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+        <div className="flex items-start gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+            {mode === 'set' ? <KeyRound className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
           </div>
           <div>
             <h3 className="text-sm font-normal text-[var(--text-main)]">
@@ -133,7 +133,7 @@ export default function MasterPasswordModal({
         )}
 
         {/* Formulário */}
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-2.5">
           <div className="space-y-1">
             <label className="text-[11px] font-normal text-[var(--text-main)] uppercase tracking-wider block">
               {mode === 'set' ? 'Nova Senha Mestre' : 'Senha Mestre'}

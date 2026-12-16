@@ -316,11 +316,11 @@ export default function DashboardView({
   const visibleAccounts = showZeroAccounts ? accountBreakdown : activeAccountRows;
 
   return (
-    <div className="space-y-3 select-none max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none">
+    <div className="space-y-2.5 select-none max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none">
       {/* ─── CABEÇALHO PADRÃO 1-LINHA: TÍTULO + ESCOPO + FILTROS + MOEDA ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 transition-colors">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 sm:px-3.5 sm:py-2 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
               VISÃO GERAL
             </h2>
@@ -328,7 +328,7 @@ export default function DashboardView({
             <span className="hidden sm:inline-block h-4 w-px bg-[var(--border-color)]" />
 
             <div
-              className="inline-flex items-center p-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] overflow-x-auto max-w-full"
+              className="inline-flex items-center h-8 p-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] overflow-x-auto max-w-full"
               role="group"
               aria-label="Escopo do patrimônio"
             >
@@ -343,7 +343,7 @@ export default function DashboardView({
                   key={item.id}
                   type="button"
                   onClick={() => setScope(item.id)}
-                  className={`px-2.5 py-1 rounded text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`h-7 px-2.5 rounded text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center ${
                     scope === item.id
                       ? 'bg-blue-600 text-white font-medium'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -355,7 +355,7 @@ export default function DashboardView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <select
               value={institutionFilter}
               onChange={(e) => {
@@ -363,7 +363,7 @@ export default function DashboardView({
                 setAccountFilter('Todos');
               }}
               aria-label="Filtrar por instituição"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 py-1 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="Todos">Todas Instituições</option>
               {availableInstitutions.map((name) => (
@@ -377,7 +377,7 @@ export default function DashboardView({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 py-1 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer max-w-[200px]"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer max-w-[200px]"
             >
               <option value="Todos">Todas Contas</option>
               {accountFilterOptions.map((opt) => (
@@ -397,7 +397,7 @@ export default function DashboardView({
             )}
 
             <div
-              className="inline-flex items-center p-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] shrink-0"
+              className="inline-flex items-center h-8 p-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] shrink-0"
               role="group"
               aria-label="Moeda de exibição"
             >
@@ -406,7 +406,7 @@ export default function DashboardView({
                   key={curr}
                   type="button"
                   onClick={() => onCurrencyChange(curr)}
-                  className={`px-2 py-0.5 rounded text-xs tabular-nums whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`h-7 px-2 rounded text-xs tabular-nums whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center ${
                     currency === curr
                       ? 'bg-[var(--bg-surface)] text-[var(--text-main)] font-semibold shadow-2xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -421,12 +421,12 @@ export default function DashboardView({
       </div>
 
       {/* ─── PAINEL ÚNICO COMPACTO: PATRIMÔNIO & INDICADORES EM 1 LINHA ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2.5 transition-colors">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl px-3.5 py-3 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
           {/* Bloco Esquerdo: Patrimônio + Variação */}
           <div className="min-w-0 shrink-0">
             <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
-              <span className="uppercase tracking-wider">
+              <span className="uppercase tracking-wider font-medium">
                 {scope === 'all' ? 'Patrimônio' : scope === 'trades' ? 'Trades' : 'Hold'}
               </span>
               {scope === 'all' && (
@@ -436,23 +436,23 @@ export default function DashboardView({
               )}
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight tabular-nums font-mono text-[var(--text-main)] leading-none">
+            <div className="flex flex-wrap items-baseline gap-2.5 mt-1">
+              <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight tabular-nums font-mono text-[var(--text-main)] leading-none">
                 {fmt(snapshot.netWorthUsd)}
               </h1>
 
               <span
-                className={`inline-flex items-center gap-1 tabular-nums font-mono text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 tabular-nums font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
                   snapshot.totalPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
                 }`}
               >
                 {snapshot.totalPnlUsd >= 0 ? (
-                  <TrendingUp className="w-3 h-3" />
+                  <TrendingUp className="w-3.5 h-3.5" />
                 ) : (
-                  <TrendingDown className="w-3 h-3" />
+                  <TrendingDown className="w-3.5 h-3.5" />
                 )}
                 <span>{fmt(snapshot.totalPnlUsd, { signed: true })}</span>
-                <span className="text-[10px] opacity-85">
+                <span className="text-[11px] opacity-85">
                   ({snapshot.roiPercent >= 0 ? '+' : ''}
                   {snapshot.roiPercent.toFixed(2)}%)
                 </span>
@@ -460,25 +460,25 @@ export default function DashboardView({
             </div>
           </div>
 
-          <div className="hidden lg:block h-8 w-px bg-[var(--border-color)] shrink-0" />
+          <div className="hidden lg:block h-10 w-px bg-[var(--border-color)] shrink-0" />
 
           {/* Métricas na mesma linha */}
-          <div className="grid grid-cols-3 sm:grid-cols-4 xl:flex xl:flex-nowrap items-center justify-between lg:justify-end gap-x-4 gap-y-2 flex-1 min-w-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:flex xl:flex-nowrap items-center justify-between lg:justify-end gap-x-5 gap-y-2.5 flex-1 min-w-0">
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 Investido
               </span>
-              <span className="tabular-nums font-mono text-xs font-semibold text-[var(--text-main)] whitespace-nowrap">
+              <span className="tabular-nums font-mono text-sm sm:text-[15px] font-bold text-[var(--text-main)] whitespace-nowrap leading-tight">
                 {fmt(snapshot.totalInvestedUsd)}
               </span>
             </div>
 
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 Realizado
               </span>
               <span
-                className={`tabular-nums font-mono text-xs font-semibold whitespace-nowrap ${
+                className={`tabular-nums font-mono text-sm sm:text-[15px] font-bold whitespace-nowrap leading-tight ${
                   snapshot.realizedPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
                 }`}
               >
@@ -487,11 +487,11 @@ export default function DashboardView({
             </div>
 
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 Aberto
               </span>
               <span
-                className={`tabular-nums font-mono text-xs font-semibold whitespace-nowrap ${
+                className={`tabular-nums font-mono text-sm sm:text-[15px] font-bold whitespace-nowrap leading-tight ${
                   snapshot.openPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
                 }`}
               >
@@ -499,50 +499,50 @@ export default function DashboardView({
               </span>
             </div>
 
-            <div className="hidden xl:block h-6 w-px bg-[var(--border-color)] shrink-0" />
+            <div className="hidden xl:block h-7 w-px bg-[var(--border-color)] shrink-0" />
 
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 Acerto
               </span>
-              <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums">
-                <span className="text-xs font-semibold text-[var(--text-main)]">
+              <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums leading-tight">
+                <span className="text-sm sm:text-[15px] font-bold text-[var(--text-main)]">
                   {snapshot.winRatePercent}%
                 </span>
-                <span className="text-[10px] text-[var(--text-subtle)]">
+                <span className="text-[11px] text-[var(--text-subtle)]">
                   ({snapshot.winningTradesCount}/{snapshot.closedTradesCount - snapshot.winningTradesCount})
                 </span>
               </div>
             </div>
 
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 Exposição
               </span>
-              <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums">
-                <span className="text-xs font-semibold text-[var(--text-main)]">
+              <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums leading-tight">
+                <span className="text-sm sm:text-[15px] font-bold text-[var(--text-main)]">
                   {fmt(snapshot.openValueUsd)}
                 </span>
-                <span className="text-[10px] text-[var(--text-subtle)]">
+                <span className="text-[11px] text-[var(--text-subtle)]">
                   ({snapshot.openTradesCount}t·{snapshot.spotAssetsCount}s)
                 </span>
               </div>
             </div>
 
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 Risco SL
               </span>
-              <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums">
+              <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums leading-tight">
                 <span
-                  className={`text-xs font-semibold ${
+                  className={`text-sm sm:text-[15px] font-bold ${
                     snapshot.openStopRiskUsd > 0 ? 'text-rose-500' : 'text-[var(--text-main)]'
                   }`}
                 >
                   {snapshot.openStopRiskUsd > 0 ? `-${fmt(snapshot.openStopRiskUsd)}` : fmt(0)}
                 </span>
                 {snapshot.openTradesWithoutStop > 0 && (
-                  <span className="text-[10px] text-amber-500">
+                  <span className="text-[11px] text-amber-500">
                     ({snapshot.openTradesWithoutStop} s/SL)
                   </span>
                 )}
@@ -550,19 +550,19 @@ export default function DashboardView({
             </div>
 
             <div className="min-w-0">
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1 whitespace-nowrap">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block leading-none mb-1.5 whitespace-nowrap">
                 DD · PF
               </span>
-              <div className="flex items-baseline gap-1 font-mono tabular-nums whitespace-nowrap">
+              <div className="flex items-baseline gap-1 font-mono tabular-nums whitespace-nowrap leading-tight">
                 <span
-                  className={`text-xs font-semibold ${
+                  className={`text-sm sm:text-[15px] font-bold ${
                     snapshot.maxDrawdownPercent > 0 ? 'text-rose-500' : 'text-[var(--text-main)]'
                   }`}
                 >
                   {snapshot.maxDrawdownPercent > 0 ? `-${snapshot.maxDrawdownPercent.toFixed(2)}%` : '0.00%'}
                 </span>
-                <span className="text-[10px] text-[var(--text-subtle)]">·</span>
-                <span className="text-xs font-semibold text-[var(--text-main)]">
+                <span className="text-[11px] text-[var(--text-subtle)]">·</span>
+                <span className="text-sm sm:text-[15px] font-bold text-[var(--text-main)]">
                   {snapshot.profitFactor}
                 </span>
               </div>
@@ -572,10 +572,10 @@ export default function DashboardView({
       </div>
 
       {/* ─── GRID DE GRÁFICO + ALOCAÇÃO ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
         {/* Gráfico de Evolução */}
-        <div className="lg:col-span-8 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
-          <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="lg:col-span-8 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">
               {scope === 'hold' ? 'Custo vs Valor Atual' : 'Evolução do Saldo'}
             </h3>
@@ -655,8 +655,8 @@ export default function DashboardView({
         </div>
 
         {/* Distribuição por Ativo */}
-        <div className="lg:col-span-4 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 flex flex-col transition-colors">
-          <div className="flex items-center justify-between mb-3">
+        <div className="lg:col-span-4 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 flex flex-col transition-colors">
+          <div className="flex items-center justify-between mb-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">
               Alocação por Ativo
             </h3>
@@ -725,8 +725,8 @@ export default function DashboardView({
 
       {/* ─── RESUMO POR CONTA ─── */}
       {accountBreakdown.length > 0 && (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">
               Contas &amp; Instituições
             </h3>

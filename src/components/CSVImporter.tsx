@@ -265,7 +265,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs select-none font-sans">
       
       {/* Modal Container */}
       <div 
@@ -274,23 +274,23 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
       >
         
         {/* Header bar */}
-        <div className="flex items-center justify-between p-4 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-color)]">
+        <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-500" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
             <h3 className="text-xs font-normal text-[var(--text-main)]">
               Importar Operações via CSV
             </h3>
           </div>
           <button 
             onClick={onClose}
-            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] rounded-lg transition-colors cursor-pointer"
+            className="h-8 w-8 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] rounded-md transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Main body/container */}
-        <div className="flex-1 p-5 overflow-y-auto space-y-4 text-xs">
+        <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3 text-xs">
           
           {error && (
             <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex gap-2.5 text-rose-500 text-xs leading-relaxed">
@@ -344,7 +344,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
               </div>
 
               {/* Utility template info panel */}
-              <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+              <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
                 <div className="space-y-0.5">
                   <h4 className="text-xs font-normal text-[var(--text-main)] flex items-center gap-1.5">
                     <Database className="w-3.5 h-3.5 text-emerald-500" />
@@ -357,7 +357,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
 
                 <button
                   onClick={handleDownloadTemplate}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-normal border border-[var(--border-color)] hover:bg-[var(--bg-surface)] text-[var(--text-main)] rounded-lg transition-colors cursor-pointer shadow-xs shrink-0"
+                  className="btn-secondary text-xs shrink-0"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-500" />
                   Baixar Modelo
@@ -366,10 +366,10 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
             </div>
           ) : (
             /* Upload preview state */
-            <div className="space-y-4">
+            <div className="space-y-3">
               
               {/* Summary panel */}
-              <div className="bg-[var(--bg-surface-subtle)] p-3.5 rounded-xl border border-[var(--border-color)] flex items-center justify-between">
+              <div className="bg-[var(--bg-surface-subtle)] p-3 rounded-xl border border-[var(--border-color)] flex items-center justify-between">
                 <div className="space-y-0.5">
                   <div className="text-[10px] uppercase font-normal text-[var(--text-muted)]">Resumo da Leitura</div>
                   <div className="text-[var(--text-main)] text-xs font-normal">
@@ -380,7 +380,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                 <div className="flex gap-2">
                   <button
                     onClick={handleClearPreview}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 font-normal rounded-lg text-xs cursor-pointer"
+                    className="h-8 flex items-center gap-1.5 px-2.5 border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 font-normal rounded-md text-xs cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Descartar
@@ -445,7 +445,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
         </div>
 
         {/* Modal Action footer */}
-        <div className="p-4 bg-[var(--bg-surface-subtle)] border-t border-[var(--border-color)] flex items-center justify-between shrink-0">
+        <div className="px-4 py-2.5 bg-[var(--bg-surface-subtle)] border-t border-[var(--border-color)] flex items-center justify-between shrink-0">
           <span className="text-[11px] text-[var(--text-muted)]">
             Importador CSV
           </span>
@@ -454,7 +454,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
             <button
               onClick={onClose}
               disabled={loading}
-              className="px-3.5 py-1.5 border border-[var(--border-color)] hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal rounded-lg text-xs transition-colors cursor-pointer"
+              className="btn-secondary text-xs"
             >
               Fechar
             </button>
@@ -463,7 +463,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
               <button
                 onClick={handleConfirmImport}
                 disabled={loading}
-                className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-normal rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+                className="h-8 flex items-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-normal rounded-md text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
               >
                 {loading ? (
                   <>

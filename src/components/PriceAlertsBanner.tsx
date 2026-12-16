@@ -240,11 +240,11 @@ export default function PriceAlertsBanner({
             setIsExpanded((prev) => !prev);
           }
         }}
-        className={`bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-subtle)]/80 px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer select-none transition-colors ${
+        className={`bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-subtle)]/80 px-3 py-2 flex items-center justify-between gap-2.5 cursor-pointer select-none transition-colors ${
           isExpanded ? 'border-b border-[var(--border-color)]' : ''
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <div className="relative flex items-center justify-center shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping absolute" />
             <span className="w-2 h-2 rounded-full bg-amber-500 relative" />
@@ -259,23 +259,23 @@ export default function PriceAlertsBanner({
                 {activeAlerts.length} {activeAlerts.length === 1 ? 'gatilho' : 'gatilhos'}
               </span>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+            <p className="text-[10px] sm:text-[11px] text-[var(--text-muted)] mt-0.5 truncate hidden sm:block">
               {isExpanded
-                ? 'Cotações atingiram Stop Loss ou Alvo de Saída — confirme na tela Registrar Saída'
-                : 'Clique para revisar ou registrar a saída na tela de Trades'}
+                ? 'Cotações atingiram Stop Loss ou Alvo — confirme na tela Registrar Saída'
+                : 'Revisar ou registrar saída na tela de Trades'}
             </p>
           </div>
         </div>
 
         {/* Global Action Buttons */}
         <div
-          className="flex items-center gap-2 shrink-0"
+          className="flex items-center gap-1.5 shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             onClick={handleToggleSound}
-            className="p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
+            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
             title={soundEnabled ? 'Silenciar alertas sonoros' : 'Ativar alertas sonoros'}
           >
             {soundEnabled ? (
@@ -288,7 +288,7 @@ export default function PriceAlertsBanner({
           <button
             type="button"
             onClick={() => onStartExitQueue(activeAlerts.map(alertToExitRequest))}
-            className="px-2.5 py-1.5 min-h-[36px] bg-blue-600 hover:bg-blue-500 text-white font-normal text-xs rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="h-8 px-2.5 bg-blue-600 hover:bg-blue-500 text-white font-normal text-xs rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             title={
               activeAlerts.length > 1
                 ? 'Abrir fila sequencial na tela Registrar Saída para revisar cada trade em alerta'
@@ -309,7 +309,7 @@ export default function PriceAlertsBanner({
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
+            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
             title={isExpanded ? 'Recolher alertas' : 'Expandir alertas'}
             aria-label={isExpanded ? 'Recolher alertas' : 'Expandir alertas'}
           >
@@ -319,7 +319,7 @@ export default function PriceAlertsBanner({
           <button
             type="button"
             onClick={handleDismissAll}
-            className="p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
+            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
             title="Dispensar todos os alertas"
             aria-label="Dispensar todos os alertas"
           >
@@ -330,7 +330,7 @@ export default function PriceAlertsBanner({
 
       {/* Expanded Alert Cards List */}
       {isExpanded && (
-        <div className="p-3.5 space-y-2.5 max-h-80 overflow-y-auto bg-[var(--bg-app)]/50 divide-y divide-[var(--border-color)]/50">
+        <div className="p-2.5 space-y-2 max-h-80 overflow-y-auto bg-[var(--bg-app)]/50 divide-y divide-[var(--border-color)]/50">
           {activeAlerts.map((alert) => {
             const isStop = alert.alertType === 'stop_loss';
             const isGain = alert.estimatedPnl >= 0;
@@ -459,7 +459,7 @@ export default function PriceAlertsBanner({
                     <button
                       type="button"
                       onClick={() => onOpenSingleExit(alertToExitRequest(alert))}
-                      className="px-2.5 py-1.5 rounded-md text-xs font-normal text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer shadow-xs flex items-center gap-1 whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md text-xs font-normal text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer shadow-xs flex items-center gap-1 whitespace-nowrap"
                       title="Abrir tela Registrar Saída para escolher fechamento total ou parcial"
                     >
                       <Flag className="w-3.5 h-3.5" />
@@ -469,7 +469,7 @@ export default function PriceAlertsBanner({
                     <button
                       type="button"
                       onClick={onNavigateToTrades}
-                      className="px-2 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] text-xs font-normal transition-colors cursor-pointer whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] text-xs font-normal transition-colors cursor-pointer whitespace-nowrap"
                       title="Abrir Mesa de Operações (Trade Desk)"
                     >
                       Ver Mesa
@@ -478,7 +478,7 @@ export default function PriceAlertsBanner({
                     <button
                       type="button"
                       onClick={() => handleDismiss(alert.id)}
-                      className="p-1.5 rounded-lg border border-transparent hover:border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                      className="h-8 w-8 flex items-center justify-center rounded-md border border-transparent hover:border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                       title="Dispensar aviso"
                     >
                       <X className="w-3.5 h-3.5" />

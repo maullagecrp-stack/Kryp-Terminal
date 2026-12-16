@@ -614,11 +614,11 @@ export default function InstitutionsManager({
   const quantfuryInst = institutions.find((i) => i.nome.toLowerCase().includes('quantfury'));
 
   return (
-    <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 text-[var(--text-main)] font-sans">
+    <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-2.5 text-[var(--text-main)] font-sans">
 
       {/* ─── HEADER UNIFICADO: INSTITUIÇÕES ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 transition-colors">
-        <div className="flex items-center gap-3 flex-wrap">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 sm:px-3.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 transition-colors">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
             INSTITUIÇÕES
           </h2>
@@ -633,7 +633,7 @@ export default function InstitutionsManager({
             <button
               type="button"
               onClick={() => handleOpenQuantfuryPdfModal(quantfuryInst.nome)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
               title="Importar Relatório Quantfury (PDF) para Hold"
             >
               <FileUp className="w-3.5 h-3.5" />
@@ -656,7 +656,7 @@ export default function InstitutionsManager({
                 }
               );
             }}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               vaultHasPassword && vaultUnlocked
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
                 : vaultHasPassword
@@ -679,10 +679,10 @@ export default function InstitutionsManager({
         </div>
       </div>
 
-      <div id="institutions-manager-container" className="grid grid-cols-1 lg:grid-cols-12 gap-3 text-[var(--text-main)] font-sans">
+      <div id="institutions-manager-container" className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 text-[var(--text-main)] font-sans">
       
       {/* PARTE A: FORMULÁRIO DE CADASTRO COM CAMPOS DE API (5 colunas) */}
-      <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors space-y-3">
+      <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors space-y-2.5">
         <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-2">
           <div className="flex items-center gap-2">
             <Building2 className="w-3.5 h-3.5 text-emerald-500" />
@@ -693,10 +693,10 @@ export default function InstitutionsManager({
           <span className="text-[11px] text-[var(--text-muted)]">CEX · DEX · Wallet · Bank</span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+        <form onSubmit={handleSubmit} className="space-y-2.5 text-xs">
           
           {/* Dados Principais */}
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div>
               <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
                 Nome da Instituição *
@@ -706,12 +706,12 @@ export default function InstitutionsManager({
                 placeholder="ex: Binance, Bybit, OKX, MetaMask"
                 value={nome}
                 onChange={(e) => handleNomeChange(e.target.value)}
-                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 transition-colors"
                 required
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
                   Tipo *
@@ -719,7 +719,7 @@ export default function InstitutionsManager({
                 <select
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value as InstituicaoTipo)}
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
                 >
                   <option value="CEX">Corretora (CEX)</option>
                   <option value="DEX">DEX / DeFi</option>
@@ -737,7 +737,7 @@ export default function InstitutionsManager({
                   placeholder="ex: BNB, BGB, OKB"
                   value={nativeCoin}
                   onChange={(e) => setNativeCoin(e.target.value)}
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-main)] uppercase font-mono tracking-wider focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-[var(--text-muted)]"
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] uppercase font-mono tracking-wider focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-[var(--text-muted)]"
                 />
               </div>
             </div>
@@ -852,7 +852,7 @@ export default function InstitutionsManager({
                       setCustomIconUrl(e.target.value);
                       if (e.target.value) setIcone(e.target.value);
                     }}
-                    className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-3 py-1.5 text-[11px] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors font-normal"
+                    className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors font-normal"
                   />
                 </div>
               </div>
@@ -863,12 +863,12 @@ export default function InstitutionsManager({
               <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
                 Cor de Identificação *
               </label>
-              <div className="flex items-center gap-3 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg p-1.5 text-[var(--text-main)]">
+              <div className="flex items-center gap-2.5 h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-1.5 text-[var(--text-main)]">
                 <input
                   type="color"
                   value={corHex}
                   onChange={(e) => setCorHex(e.target.value)}
-                  className="w-7 h-7 border-0 bg-transparent rounded cursor-pointer shrink-0"
+                  className="w-6 h-6 border-0 bg-transparent rounded cursor-pointer shrink-0"
                 />
                 <input
                   type="text"
@@ -911,7 +911,7 @@ export default function InstitutionsManager({
 
           {/* SEÇÃO DE CONTAS DA INSTITUIÇÃO (CRIAÇÃO MULTI-CONTA OU GESTÃO INLINE NA EDIÇÃO) */}
           {!editingId ? (
-            <div className="border border-blue-500/25 bg-blue-500/5 rounded-lg p-3 space-y-3 mt-3">
+            <div className="border border-blue-500/25 bg-blue-500/5 rounded-lg p-3 space-y-2.5 mt-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
@@ -924,9 +924,9 @@ export default function InstitutionsManager({
                   onClick={() =>
                     setDraftAccounts((prev) => [...prev, makeDraftAccount(prev.length, false)])
                   }
-                  className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-normal flex items-center gap-1 cursor-pointer transition-colors"
+                  className="h-8 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span>Adicionar Conta</span>
                 </button>
               </div>
@@ -1001,7 +1001,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                           required
                         />
                       </div>
@@ -1020,7 +1020,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                     </div>
@@ -1040,7 +1040,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                       <div>
@@ -1058,7 +1058,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                     </div>
@@ -1078,7 +1078,7 @@ export default function InstitutionsManager({
                             )
                           )
                         }
-                        className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                        className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                       />
                     </div>
                   </div>
@@ -1113,9 +1113,9 @@ export default function InstitutionsManager({
                         is_padrao: editingAccounts.length === 0,
                       })
                     }
-                    className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-normal flex items-center gap-1 cursor-pointer transition-colors"
+                    className="h-8 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-3.5 h-3.5" />
                     <span>Nova Conta</span>
                   </button>
                 </div>
@@ -1145,7 +1145,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, nome_conta: e.target.value } : null))
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                       <div>
@@ -1157,7 +1157,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, codigo_id: e.target.value } : null))
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                     </div>
@@ -1171,7 +1171,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, data_abertura: e.target.value } : null))
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                       <div>
@@ -1183,7 +1183,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, email: e.target.value } : null))
                           }
-                          className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                         />
                       </div>
                     </div>
@@ -1197,7 +1197,7 @@ export default function InstitutionsManager({
                         onChange={(e) =>
                           setAccountEditor((prev) => (prev ? { ...prev, referencia: e.target.value } : null))
                         }
-                        className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                        className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                       />
                     </div>
 
@@ -1217,7 +1217,7 @@ export default function InstitutionsManager({
                         <button
                           type="button"
                           onClick={() => setAccountEditor(null)}
-                          className="px-2.5 py-1 rounded border border-[var(--border-color)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                          className="h-8 px-2.5 rounded-md border border-[var(--border-color)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                         >
                           Cancelar
                         </button>
@@ -1239,9 +1239,9 @@ export default function InstitutionsManager({
                             });
                             setAccountEditor(null);
                           }}
-                          className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                          className="h-8 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
                         >
-                          <Check className="w-3 h-3" />
+                          <Check className="w-3.5 h-3.5" />
                           <span>Salvar</span>
                         </button>
                       </div>
@@ -1285,19 +1285,19 @@ export default function InstitutionsManager({
                               is_padrao: Boolean(acc.is_padrao),
                             })
                           }
-                          className="p-1.5 rounded border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                           title="Editar conta"
                         >
-                          <Edit3 className="w-3 h-3" />
+                          <Edit3 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeleteAccount(editingInst.id, acc.id)}
                           disabled={editingAccounts.length <= 1}
-                          className="p-1.5 rounded border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           title={editingAccounts.length <= 1 ? 'Toda instituição precisa de pelo menos 1 conta' : 'Excluir conta'}
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -1331,7 +1331,7 @@ export default function InstitutionsManager({
                 placeholder="Chave pública..."
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
+                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
               />
             </div>
 
@@ -1346,12 +1346,12 @@ export default function InstitutionsManager({
                   placeholder="Chave privada..."
                   value={apiSecret}
                   onChange={(e) => setApiSecret(e.target.value)}
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSecret(!showSecret)}
-                  className="absolute right-2 top-2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   title={showSecret ? 'Ocultar' : 'Mostrar'}
                 >
                   {showSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1375,12 +1375,12 @@ export default function InstitutionsManager({
                   placeholder="Senha da chave..."
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassphrase(!showPassphrase)}
-                  className="absolute right-2 top-2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   title={showPassphrase ? 'Ocultar' : 'Mostrar'}
                 >
                   {showPassphrase ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1453,7 +1453,7 @@ export default function InstitutionsManager({
                 type="button"
                 onClick={handleTestFormConnection}
                 disabled={testingFormConnection || !apiKey.trim() || !apiSecret.trim()}
-                className="w-full py-1.5 px-3 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full h-8 px-3 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 {testingFormConnection ? (
                   <>
@@ -1472,7 +1472,7 @@ export default function InstitutionsManager({
 
           {/* IMPORTAÇÃO DE RELATÓRIO QUANTFURY (PDF) NO CADASTRO DA INSTITUIÇÃO */}
           {nome.toLowerCase().includes('quantfury') && (
-            <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-3 space-y-2 mt-3">
+            <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-3 space-y-2 mt-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <FileText className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -1490,7 +1490,7 @@ export default function InstitutionsManager({
               <button
                 type="button"
                 onClick={() => handleOpenQuantfuryPdfModal(nome.trim() || 'Quantfury')}
-                className="w-full py-1.5 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                className="w-full h-8 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <FileUp className="w-3.5 h-3.5" />
                 <span>Importar Relatório PDF</span>
@@ -1499,19 +1499,19 @@ export default function InstitutionsManager({
           )}
 
           {/* Botões do Formulário */}
-          <div className="pt-2 flex items-center gap-2">
+          <div className="pt-1.5 flex items-center gap-2">
             {editingId && (
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="flex-1 py-1.5 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] text-xs font-medium rounded-md border border-[var(--border-color)] cursor-pointer transition-colors"
+                className="flex-1 h-8 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] text-xs font-medium rounded-md border border-[var(--border-color)] cursor-pointer transition-colors"
               >
                 Cancelar
               </button>
             )}
             <button
               type="submit"
-              className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+              className="flex-1 h-8 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
               id="btn-save-institution"
             >
               {editingId ? (
@@ -1531,8 +1531,8 @@ export default function InstitutionsManager({
       </div>
 
       {/* PARTE B: LISTA DE CADASTROS COM AÇÃO DE TESTAR/SINCRONIZAR (7 colunas) */}
-      <div className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 flex flex-col h-full transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-[var(--border-color)] pb-2">
+      <div className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 flex flex-col h-full transition-colors">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 border-b border-[var(--border-color)] pb-2">
           <h3 className="text-xs font-semibold text-[var(--text-main)]">
             Instituições Registradas
           </h3>
@@ -1558,7 +1558,7 @@ export default function InstitutionsManager({
               return (
                 <div
                   key={inst.id}
-                  className={`rounded-lg border transition-colors p-3 space-y-2.5 ${
+                  className={`rounded-lg border transition-colors p-3 space-y-2 ${
                     editingId === inst.id || isAccountsOpen
                       ? 'border-blue-500/40 bg-blue-500/5'
                       : 'border-[var(--border-color)] bg-[var(--bg-surface-subtle)]/30 hover:bg-[var(--bg-surface-subtle)]/55'
@@ -1636,7 +1636,7 @@ export default function InstitutionsManager({
                   </div>
 
                   {/* Linha 2: Barra de Ações Responsiva (sem cortes laterais) */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--border-color)]/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]/70">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
@@ -1651,7 +1651,7 @@ export default function InstitutionsManager({
                             if (accountEditor?.source === 'list') setAccountEditor(null);
                           }
                         }}
-                        className={`px-2.5 py-1.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 border ${
+                        className={`h-8 px-2.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 border ${
                           isAccountsOpen
                             ? 'bg-blue-600 text-white border-blue-600'
                             : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-main)] border-[var(--border-color)]'
@@ -1677,7 +1677,7 @@ export default function InstitutionsManager({
                             is_padrao: accounts.length === 0,
                           });
                         }}
-                        className="px-2.5 py-1.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1 border border-blue-500/35 bg-blue-500/10 text-blue-500 hover:bg-blue-500/20"
+                        className="h-8 px-2.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1 border border-blue-500/35 bg-blue-500/10 text-blue-500 hover:bg-blue-500/20"
                         title="Criar uma nova conta ou subconta nesta instituição"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -1690,7 +1690,7 @@ export default function InstitutionsManager({
                         <button
                           type="button"
                           onClick={() => handleOpenQuantfuryPdfModal(inst.nome)}
-                          className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                          className="h-8 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                           title="Importar Relatório do histórico de trading da Quantfury (PDF) para Hold"
                         >
                           <FileUp className="w-3.5 h-3.5" />
@@ -1700,7 +1700,7 @@ export default function InstitutionsManager({
                         <button
                           type="button"
                           onClick={() => handleOpenSyncModal(inst)}
-                          className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                          className="h-8 px-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                           title="Escolher contas e importar dados"
                         >
                           <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -1711,7 +1711,7 @@ export default function InstitutionsManager({
                       <button
                         type="button"
                         onClick={() => handleEditClick(inst)}
-                        className="px-2.5 py-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md transition-colors cursor-pointer flex items-center gap-1 text-xs"
+                        className="h-8 px-2.5 text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md transition-colors cursor-pointer flex items-center gap-1 text-xs"
                         title="Editar Chaves de API e Dados da Instituição"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -1721,7 +1721,7 @@ export default function InstitutionsManager({
                       <button
                         type="button"
                         onClick={() => onDeleteInstitution(inst.id)}
-                        className="px-2 py-1.5 text-[var(--text-muted)] hover:text-rose-500 bg-[var(--bg-surface)] hover:bg-rose-500/10 border border-[var(--border-color)] hover:border-rose-500/30 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-xs"
+                        className="h-8 w-8 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 bg-[var(--bg-surface)] hover:bg-rose-500/10 border border-[var(--border-color)] hover:border-rose-500/30 rounded-md transition-colors cursor-pointer text-xs"
                         title="Excluir Instituição"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1731,7 +1731,7 @@ export default function InstitutionsManager({
 
                   {/* SUB-PAINEL EXPANSÍVEL: GERENCIAMENTO DE MÚLTIPLAS CONTAS */}
                   {isAccountsOpen && (
-                    <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3.5 space-y-3 border-l-2 border-l-blue-500">
+                    <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3 space-y-2.5 border-l-2 border-l-blue-500">
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
                         <div className="flex items-center gap-2">
                           <Layers className="w-3.5 h-3.5 text-blue-500" />
@@ -1756,9 +1756,9 @@ export default function InstitutionsManager({
                               is_padrao: accounts.length === 0,
                             })
                           }
-                          className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-normal flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-8 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3.5 h-3.5" />
                           <span>Nova Conta</span>
                         </button>
                       </div>
@@ -1789,7 +1789,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, nome_conta: e.target.value } : null)
                                 }
-                                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                               />
                             </div>
                             <div>
@@ -1801,7 +1801,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, codigo_id: e.target.value } : null)
                                 }
-                                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                               />
                             </div>
                             <div>
@@ -1812,7 +1812,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, data_abertura: e.target.value } : null)
                                 }
-                                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                               />
                             </div>
                           </div>
@@ -1827,7 +1827,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, email: e.target.value } : null)
                                 }
-                                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                               />
                             </div>
                             <div>
@@ -1839,7 +1839,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, referencia: e.target.value } : null)
                                 }
-                                className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
                               />
                             </div>
                           </div>
@@ -1861,7 +1861,7 @@ export default function InstitutionsManager({
                               <button
                                 type="button"
                                 onClick={() => setAccountEditor(null)}
-                                className="px-2.5 py-1 rounded border border-[var(--border-color)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                                className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                               >
                                 Cancelar
                               </button>
@@ -1883,9 +1883,9 @@ export default function InstitutionsManager({
                                   });
                                   setAccountEditor(null);
                                 }}
-                                className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                                className="h-8 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
                               >
-                                <Check className="w-3 h-3" />
+                                <Check className="w-3.5 h-3.5" />
                                 <span>Salvar</span>
                               </button>
                             </div>
@@ -1965,24 +1965,24 @@ export default function InstitutionsManager({
                                       is_padrao: Boolean(acc.is_padrao),
                                     })
                                   }
-                                  className="px-2 py-1 rounded border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-blue-500/50 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-blue-500/50 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer transition-colors"
                                   title="Editar conta"
                                 >
-                                  <Edit3 className="w-3 h-3" />
+                                  <Edit3 className="w-3.5 h-3.5" />
                                   <span>Editar</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => onDeleteAccount(inst.id, acc.id)}
                                   disabled={accounts.length <= 1}
-                                  className="px-2 py-1 rounded border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-rose-500/50 hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] text-[var(--text-muted)] flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-rose-500/50 hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs text-[var(--text-muted)] flex items-center gap-1 cursor-pointer transition-colors"
                                   title={
                                     accounts.length <= 1
                                       ? 'Toda instituição precisa de pelo menos 1 conta'
                                       : 'Excluir conta'
                                   }
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                   <span>Excluir</span>
                                 </button>
                               </div>
@@ -2044,7 +2044,7 @@ export default function InstitutionsManager({
             className="w-full max-w-lg bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl shadow-2xl overflow-hidden text-[var(--text-main)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)]">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-color)]">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
                   <FileText className="w-4 h-4 text-emerald-500" />
@@ -2062,13 +2062,13 @@ export default function InstitutionsManager({
                 type="button"
                 disabled={quantfuryUploading}
                 onClick={() => setQuantfuryModalOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer disabled:opacity-40"
+                className="h-8 w-8 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer disabled:opacity-40"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
+            <div className="p-4 sm:p-5 space-y-3 text-xs">
               {(() => {
                 const targetInst = institutions.find(
                   (i) => i.nome.trim().toLowerCase() === quantfuryTargetExchange.trim().toLowerCase()
@@ -2083,7 +2083,7 @@ export default function InstitutionsManager({
                     <select
                       value={quantfuryTargetAccountId}
                       onChange={(e) => setQuantfuryTargetAccountId(e.target.value)}
-                      className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+                      className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 cursor-pointer"
                     >
                       {qfAccounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
@@ -2208,12 +2208,12 @@ export default function InstitutionsManager({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-color)] bg-[var(--bg-surface-subtle)]/40">
+            <div className="flex items-center justify-end gap-2 px-4 py-2.5 border-t border-[var(--border-color)] bg-[var(--bg-surface-subtle)]/40">
               <button
                 type="button"
                 disabled={quantfuryUploading}
                 onClick={() => setQuantfuryModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
+                className="h-8 px-3 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
               >
                 Cancelar
               </button>
@@ -2221,7 +2221,7 @@ export default function InstitutionsManager({
                 type="button"
                 disabled={!quantfuryParsed || quantfuryUploading}
                 onClick={handleConfirmQuantfuryImport}
-                className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium cursor-pointer flex items-center gap-1.5 shadow-xs"
+                className="h-8 px-3.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium cursor-pointer flex items-center gap-1.5 shadow-xs"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Importar para Hold</span>

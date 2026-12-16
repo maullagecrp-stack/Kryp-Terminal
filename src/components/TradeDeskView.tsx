@@ -638,6 +638,19 @@ export default function TradeDeskView({
   );
 
   const lastOpenedQueueKeyRef = useRef<string | null>(null);
+  const exitModalBodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!modalEncerramento.isOpen) return;
+    const resetScroll = () => {
+      if (exitModalBodyRef.current) {
+        exitModalBodyRef.current.scrollTop = 0;
+      }
+    };
+    resetScroll();
+    const rafId = requestAnimationFrame(resetScroll);
+    return () => cancelAnimationFrame(rafId);
+  }, [modalEncerramento.isOpen, modalEncerramento.trade?.id, modalEncerramento.alertReason]);
 
   useEffect(() => {
     if (!pendingExitQueue || pendingExitQueue.length === 0) {
@@ -1075,11 +1088,11 @@ export default function TradeDeskView({
   }, [setSimulatedActivePnL, setIsSimulating]);
 
   return (
-    <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-3 font-sans text-[var(--text-main)] select-none">
+    <div className="max-w-7xl mx-auto group-data-[collapsed=true]/layout:max-w-none space-y-2.5 font-sans text-[var(--text-main)] select-none">
       
       {/* ─── CARD ÚNICO COMPACTO: TÍTULO + KPIs + AÇÃO ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3.5 py-2 transition-colors">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl px-3.5 py-2.5 sm:py-3 transition-colors">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
           {/* Título + Espaço equivalente (Desktop) / Ação (Mobile) */}
           <div className="flex items-center justify-between lg:justify-start gap-2 shrink-0">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
@@ -1089,9 +1102,9 @@ export default function TradeDeskView({
             <div className="lg:hidden">
               <button
                 onClick={onLaunchTradeClick}
-                className="btn-primary !py-1 !px-2.5 text-[11px] whitespace-nowrap"
+                className="btn-primary text-xs whitespace-nowrap"
               >
-                <Plus className="w-3 h-3 stroke-[2.5]" />
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span>Novo Trade</span>
               </button>
             </div>
@@ -1100,13 +1113,13 @@ export default function TradeDeskView({
           {/* 5 Indicadores Compactos */}
           <div className="grid grid-cols-2 sm:grid-cols-5 flex-1 items-center gap-y-2 sm:gap-y-0 sm:divide-x divide-[var(--border-color)] lg:border-x lg:border-[var(--border-color)] lg:px-1 border-t border-[var(--border-color)] pt-2 lg:border-t-0 lg:pt-0">
             {/* 1. Saldo da Banca */}
-            <div className="col-span-2 sm:col-span-1 sm:px-2.5 flex flex-col justify-center">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="col-span-2 sm:col-span-1 sm:px-3 flex flex-col justify-center">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Banca
               </span>
               {isEditingSaldo ? (
                 <div className="flex items-center gap-1">
-                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">$</span>
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">$</span>
                   <input
                     type="number"
                     step="any"
@@ -1118,87 +1131,87 @@ export default function TradeDeskView({
                       if (e.key === 'Escape') setIsEditingSaldo(false);
                     }}
                     autoFocus
-                    className="w-20 px-1.5 py-0.5 text-xs bg-[var(--bg-main)] border border-blue-500 rounded text-[var(--text-main)] font-mono focus:outline-none"
+                    className="w-24 h-8 px-2 text-xs bg-[var(--bg-main)] border border-blue-500 rounded text-[var(--text-main)] font-mono focus:outline-none"
                     placeholder="0.00"
                   />
                   <button
                     onClick={handleSaveSaldo}
-                    className="p-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
+                    className="h-8 w-8 flex items-center justify-center rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shrink-0"
                     title="Salvar novo saldo"
                   >
-                    <Check className="w-3 h-3" />
+                    <Check className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => setIsEditingSaldo(false)}
-                    className="p-0.5 rounded bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-muted)] transition-colors cursor-pointer"
+                    className="h-8 w-8 flex items-center justify-center rounded bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-muted)] transition-colors cursor-pointer shrink-0"
                     title="Cancelar"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
                 <div
-                  className="flex items-center gap-1 group cursor-pointer"
+                  className="flex items-center gap-1.5 group cursor-pointer"
                   onClick={() => {
                     setTempSaldo(saldoBanca.toString());
                     setIsEditingSaldo(true);
                   }}
                   title="Clique para editar o capital da sua banca"
                 >
-                  <span className="text-[13px] font-semibold tracking-tight tabular-nums text-[var(--text-main)] group-hover:text-blue-400 transition-colors leading-tight">
+                  <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)] group-hover:text-blue-400 transition-colors leading-tight">
                     ${saldoBanca.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <Pencil className="w-2.5 h-2.5 text-[var(--text-subtle)] opacity-70 group-hover:opacity-100 group-hover:text-blue-400 transition-colors shrink-0" />
+                  <Pencil className="w-3 h-3 text-[var(--text-subtle)] opacity-70 group-hover:opacity-100 group-hover:text-blue-400 transition-colors shrink-0" />
                 </div>
               )}
             </div>
 
             {/* 2. Taxa Acerto */}
-            <div className="sm:px-2.5 flex flex-col justify-center">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="sm:px-3 flex flex-col justify-center">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Acerto
               </span>
-              <div className="flex items-baseline gap-1 leading-tight">
-                <span className="text-[13px] font-medium tracking-tight tabular-nums text-[var(--text-main)]">
+              <div className="flex items-baseline gap-1.5 leading-tight">
+                <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)]">
                   {winRate.toFixed(1)}%
                 </span>
-                <span className="text-[10px] text-[var(--text-subtle)] tabular-nums font-normal">
+                <span className="text-[11px] text-[var(--text-subtle)] tabular-nums font-normal">
                   ({totalWins}/{totalFechados})
                 </span>
               </div>
             </div>
 
             {/* 3. Resultado */}
-            <div className="sm:px-2.5 flex flex-col justify-center">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="sm:px-3 flex flex-col justify-center">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Resultado
               </span>
-              <span className={`text-[13px] font-semibold tracking-tight tabular-nums leading-tight ${pnlTotal >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              <span className={`text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums leading-tight ${pnlTotal >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                 {pnlTotal >= 0 ? '+' : '-'}${Math.abs(pnlTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
 
             {/* 4. Profit Factor */}
-            <div className="sm:px-2.5 flex flex-col justify-center" title="Profit Factor">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="sm:px-3 flex flex-col justify-center" title="Profit Factor">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 PF
               </span>
-              <span className="text-[13px] font-medium tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
+              <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)] leading-tight">
                 {profitFactor.toFixed(2)}x
               </span>
             </div>
 
             {/* 5. Top Ativo */}
-            <div className="sm:px-2.5 flex flex-col justify-center">
-              <span className="text-[9px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1">
+            <div className="sm:px-3 flex flex-col justify-center">
+              <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Top
               </span>
-              <div className="flex items-baseline gap-1 leading-tight truncate">
-                <span className="text-[13px] font-medium tracking-tight tabular-nums text-[var(--text-main)]">
+              <div className="flex items-baseline gap-1.5 leading-tight truncate">
+                <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)]">
                   {melhorAtivo}
                 </span>
                 {melhorAtivo !== '—' && (
-                  <span className="text-[10px] text-[var(--text-muted)] tabular-nums font-normal truncate">
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums font-normal truncate">
                     ${pnlPorAtivo[melhorAtivo]?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 )}
@@ -1210,7 +1223,7 @@ export default function TradeDeskView({
           <div className="hidden lg:flex items-center shrink-0">
             <button
               onClick={onLaunchTradeClick}
-              className="btn-primary !py-1.5 !px-3 text-xs whitespace-nowrap"
+              className="btn-primary text-xs whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Novo Trade</span>
@@ -1220,10 +1233,10 @@ export default function TradeDeskView({
       </div>
 
       {/* 1. Tabela "Operações" */}
-      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3.5 transition-colors">
+      <div className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
         
         {/* Table Header Filter tools */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 mb-3 pb-2.5 border-b border-[var(--border-color)]">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[var(--border-color)]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-normal">
             <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
               {filteredTrades.length} {filteredTrades.length === 1 ? 'posição' : 'posições'}
@@ -1251,20 +1264,20 @@ export default function TradeDeskView({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="relative shrink-0">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[var(--text-subtle)]" />
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-subtle)]" />
               <input
                 type="text"
                 placeholder="Buscar ativo..."
                 value={tickerFilter}
                 onChange={(e) => setTickerFilter(e.target.value)}
-                className="pl-8 pr-2.5 py-1 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 transition-colors font-normal"
+                className="h-8 pl-8 pr-2.5 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 transition-colors font-normal"
               />
             </div>
 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md py-1 px-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Todos Status</option>
               <option value="Aberto">Abertos</option>
@@ -1279,7 +1292,7 @@ export default function TradeDeskView({
                 setAccountFilter('Todos');
               }}
               aria-label="Filtrar por instituição"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md py-1 px-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Todas Corretoras</option>
               {availableExchanges.map((name) => (
@@ -1293,7 +1306,7 @@ export default function TradeDeskView({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta"
-              className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md py-1 px-2 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal max-w-[190px]"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal max-w-[190px]"
             >
               <option value="Todos">Todas Contas</option>
               {availableAccounts.map((acc) => (
@@ -1307,16 +1320,16 @@ export default function TradeDeskView({
 
         {/* Barra contextual de seleção múltipla */}
         {selectedTradeIds.size > 0 && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-2.5 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-main)] tabular-nums">
               <strong>{selectedTradeIds.size}</strong>{' '}
               {selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedTradeIds(new Set())}
-                className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               >
                 Limpar seleção
               </button>
@@ -1330,7 +1343,7 @@ export default function TradeDeskView({
                     message: `Tem certeza de que deseja remover ${selectedTradeIds.size} ${selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}? Esta ação não pode ser desfeita.`,
                   })
                 }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Excluir selecionados ({selectedTradeIds.size})</span>
@@ -1388,7 +1401,7 @@ export default function TradeDeskView({
                       <CryptoTokenIcon ticker={originalTrade.moeda} size={20} />
                       <span className="text-sm font-medium text-[var(--text-main)]">{originalTrade.moeda}</span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${
+                        className={`inline-flex items-center justify-center h-[20px] px-1.5 rounded text-[10px] leading-none font-mono tabular-nums border ${
                           isShort
                             ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
                             : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
@@ -1462,7 +1475,7 @@ export default function TradeDeskView({
                           <button
                             type="button"
                             onClick={() => openExitModalForTrade(originalTrade)}
-                            className="px-3 min-h-[40px] rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-xs text-[var(--text-main)] cursor-pointer"
+                            className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-xs text-[var(--text-main)] cursor-pointer flex items-center"
                           >
                             Saída
                           </button>
@@ -1496,20 +1509,20 @@ export default function TradeDeskView({
                               },
                               abaAtiva: parseTradeEntryHistory(originalTrade.notas).length > 1 ? 'EXECUCAO' : 'RESUMO',
                             })}
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                             title="Detalhes / Entradas"
                           >
-                            <Eye className="w-4 h-4" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
                         </>
                       ) : null}
                       <button
                         type="button"
                         onClick={() => onEditTrade(originalTrade)}
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                         title="Editar"
                       >
-                        <Pencil className="w-4 h-4" />
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -1521,10 +1534,10 @@ export default function TradeDeskView({
                           });
                           onDeleteTrade(originalTrade.id);
                         }}
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                        className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
                         title="Excluir"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -1672,7 +1685,7 @@ export default function TradeDeskView({
                                 title={`${trade.instituicao || 'Sem corretora'} • ${resolvedAcc.nome}`}
                                 className="inline-flex items-center gap-1.5 max-w-[115px]"
                               >
-                                <span className="inline-flex items-center justify-center p-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] shrink-0 shadow-xs">
+                                <span className="inline-flex items-center justify-center w-[18px] h-[18px] p-px rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] shrink-0 shadow-xs">
                                   <InstitutionIcon 
                                     iconId={instMatch?.icone} 
                                     name={trade.instituicao} 
@@ -1701,7 +1714,7 @@ export default function TradeDeskView({
                         {/* TIPO / ALAVANCAGEM (VERDE = LONG / VERMELHO = SHORT) */}
                         <td className="px-1.5 py-2.5 text-center whitespace-nowrap">
                           <span
-                            className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums tracking-wider border ${
+                            className={`inline-flex items-center justify-center h-[18px] px-1.5 rounded text-[10px] leading-none font-mono tabular-nums tracking-wider border ${
                               isShort
                                 ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
                                 : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
@@ -1924,9 +1937,9 @@ export default function TradeDeskView({
       </div>
 
       {/* ─── SIMULADOR INTERATIVO ─── */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] p-3.5 rounded-lg flex flex-col transition-colors">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] p-3 sm:p-3.5 rounded-lg flex flex-col transition-colors">
         {/* Cabeçalho */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 border-b border-[var(--border-color)] pb-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5 border-b border-[var(--border-color)] pb-2">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <span className="text-xs text-[var(--text-main)] font-semibold uppercase tracking-wider">
@@ -1936,7 +1949,7 @@ export default function TradeDeskView({
           {ativoSimulador && (
             <button
               onClick={() => handleSelectAtivo(null)}
-              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal border border-[var(--border-color)] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+              className="h-8 px-2.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal border border-[var(--border-color)] rounded-md transition-colors cursor-pointer"
             >
               Resetar Seleção
             </button>
@@ -1944,20 +1957,20 @@ export default function TradeDeskView({
         </div>
 
         {/* Linha de Seleção de Ativos */}
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="flex flex-wrap gap-1.5 mb-3">
           {ativosAbertosSimulador.map((ativo, index) => {
             const isSelected = ativoSimulador === ativo;
             return (
               <button
                 key={`${ativo}-${index}`}
                 onClick={() => handleSelectAtivo(isSelected ? null : ativo)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-normal transition-all cursor-pointer ${
+                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-md border text-xs font-normal transition-all cursor-pointer ${
                   isSelected 
                     ? 'bg-violet-600/15 border-violet-500/50 text-[var(--text-main)] ring-1 ring-violet-500/30' 
                     : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
-                <CryptoTokenIcon ticker={ativo} size={16} />
+                <CryptoTokenIcon ticker={ativo} size={15} />
                 <span>{ativo}</span>
               </button>
             );
@@ -2053,11 +2066,11 @@ export default function TradeDeskView({
 
         {/* Curva de Capital (agora abaixo do Projetor de Risco) */}
         {tradesFechados.length > 0 && (
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] p-3.5 rounded-lg mt-3 flex flex-col transition-colors">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] p-3 sm:p-3.5 rounded-lg mt-2.5 flex flex-col transition-colors">
             
             {/* Header do Gráfico: Título e Filtros */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 mb-3">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   <span className="text-xs text-[var(--text-main)] font-semibold uppercase tracking-wider">
@@ -2066,12 +2079,12 @@ export default function TradeDeskView({
                 </div>
                 
                 {/* Botões de Filtro por Ativo */}
-                <div className="flex flex-wrap gap-1 bg-[var(--bg-surface-subtle)] p-1 rounded-lg border border-[var(--border-color)]">
+                <div className="flex flex-wrap gap-1 bg-[var(--bg-surface-subtle)] p-0.5 rounded-md border border-[var(--border-color)]">
                   {ativosUnicos.map((ativo, index) => (
                     <button
                       key={`${ativo}-${index}`}
                       onClick={() => setFiltroGrafico(ativo)}
-                      className={`px-3 py-1 text-xs font-normal rounded-md transition-colors cursor-pointer ${
+                      className={`h-7 px-2.5 text-xs font-normal rounded transition-colors cursor-pointer ${
                         filtroGrafico === ativo 
                           ? 'bg-violet-600 text-white shadow-xs' 
                           : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -2178,6 +2191,12 @@ export default function TradeDeskView({
           .filter((item) => item.price > 0 || (item.pct !== null && item.pct > 0));
 
         const tickerSym = String(modalTrade.ticker || modalTrade.ativo || '').toUpperCase();
+        const exchangeName = orig?.exchange || modalTrade.exchange || '';
+        const instMatch = institutions.find(
+          (i) => i.nome.toLowerCase() === exchangeName.toLowerCase()
+        );
+        const resolvedAcc = resolveRecordAccount(orig || modalTrade, institutions);
+        const shortAcc = formatShortAccountLabel(resolvedAcc.nome);
         const isParcialMode = modalEncerramento.tipoSaida === 'PARCIAL';
         const multModal = getTradeLeverage(modalTrade);
         const qtdSaindoNum = isParcialMode
@@ -2258,15 +2277,38 @@ export default function TradeDeskView({
             <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl transition-colors">
               {/* Sticky Header */}
               <div className="shrink-0 px-4 sm:px-5 pt-3.5 pb-0 border-b border-[var(--border-color)] bg-[var(--bg-surface)]">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Flag className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                    <span className="text-sm text-[var(--text-main)] font-medium truncate">
-                      Registrar Saída
-                    </span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-[var(--text-muted)]">
-                      {tickerSym}
-                    </span>
+                <div className="flex items-start justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="shrink-0">
+                      <CryptoTokenIcon ticker={tickerSym} size={24} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Flag className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                        <span className="text-sm text-[var(--text-main)] font-medium truncate">
+                          Registrar Saída
+                        </span>
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-[var(--text-main)]">
+                          {tickerSym}
+                        </span>
+                      </div>
+                      <div
+                        className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] truncate"
+                        title={`${exchangeName || 'Sem corretora'} • ${resolvedAcc.nome}`}
+                      >
+                        <InstitutionIcon
+                          iconId={instMatch?.icone}
+                          name={exchangeName}
+                          tipo={instMatch?.tipo}
+                          color={instMatch?.cor_hex}
+                          className="w-3.5 h-3.5 shrink-0 rounded-sm"
+                          size={14}
+                        />
+                        <span className="truncate">
+                          {exchangeName || 'Sem corretora'} • {shortAcc}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -2284,7 +2326,7 @@ export default function TradeDeskView({
                           }));
                           onEditTrade(orig);
                         }}
-                        className="inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-blue-500/50 text-[11px] text-[var(--text-main)] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-blue-500/50 text-xs text-[var(--text-main)] transition-colors cursor-pointer"
                         title="Abrir formulário completo para editar entrada, alvos, stop loss, alavancagem ou taxas"
                       >
                         <Pencil className="w-3 h-3 text-blue-500 shrink-0" />
@@ -2300,7 +2342,7 @@ export default function TradeDeskView({
                         }
                         setModalEncerramento((prev) => ({ ...prev, isOpen: false, fromQueue: false }));
                       }}
-                      className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer text-sm transition-colors"
+                      className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer text-sm transition-colors"
                       aria-label="Fechar modal"
                     >
                       ✕
@@ -2322,7 +2364,14 @@ export default function TradeDeskView({
                           <button
                             type="button"
                             onClick={() => {
-                              setModalEncerramento((prev) => ({ ...prev, isOpen: false }));
+                              if (exitModalBodyRef.current) {
+                                exitModalBodyRef.current.scrollTop = 0;
+                              }
+                              setModalEncerramento((prev) => ({
+                                ...prev,
+                                isOpen: false,
+                                activeTab: 'SAIDA',
+                              }));
                               onAdvanceExitQueue?.();
                             }}
                             className="px-2 py-0.5 rounded border border-amber-500/40 text-[10px] text-amber-500 hover:bg-amber-500/15 transition-colors cursor-pointer"
@@ -2387,33 +2436,56 @@ export default function TradeDeskView({
               </div>
 
               {/* Scrollable Body */}
-              <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+              <div
+                key={`${orig?.id || modalTrade.id}-${modalEncerramento.alertReason || 'manual'}`}
+                ref={exitModalBodyRef}
+                className="flex-1 overflow-y-auto px-4 py-3 space-y-3"
+              >
                 {modalEncerramento.activeTab === 'SAIDA' ? (
                   <>
                     {/* Resumo do Trade */}
-                    <div className="flex justify-between items-center bg-[var(--bg-surface-subtle)] p-3 rounded-xl border border-[var(--border-color)]">
-                      <div>
-                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Ativo</p>
-                        <p className="text-sm font-normal text-[var(--text-main)]">{modalTrade.ativo}</p>
+                    <div className="flex justify-between items-center gap-2 bg-[var(--bg-surface-subtle)] p-2.5 rounded-lg border border-[var(--border-color)]">
+                      <div className="min-w-0">
+                        <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal mb-0.5">Ativo</p>
+                        <div className="flex items-center gap-1.5">
+                          <CryptoTokenIcon ticker={tickerSym} size={18} />
+                          <span className="text-sm font-normal text-[var(--text-main)]">{modalTrade.ativo}</span>
+                        </div>
+                        <div
+                          className="mt-1 flex items-center gap-1 text-[10px] text-[var(--text-muted)] truncate"
+                          title={`${exchangeName || 'Sem corretora'} • ${resolvedAcc.nome}`}
+                        >
+                          <InstitutionIcon
+                            iconId={instMatch?.icone}
+                            name={exchangeName}
+                            tipo={instMatch?.tipo}
+                            color={instMatch?.cor_hex}
+                            className="w-3 h-3 shrink-0 rounded-xs"
+                            size={12}
+                          />
+                          <span className="truncate">
+                            {exchangeName || 'Sem corretora'} • {shortAcc}
+                          </span>
+                        </div>
                       </div>
-                      <div>
+                      <div className="shrink-0">
                         <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Direção</p>
                         <p className={`text-sm font-normal ${modalTrade.direcao === 'SHORT' ? 'text-rose-500' : 'text-emerald-500'}`}>
                           {modalTrade.direcao}
                           {multModal > 1 ? ` ${multModal}x` : ''}
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Entrada (Mantida)</p>
                         <p className="text-sm font-mono text-[var(--text-main)] font-normal">$ {formatSmart(modalTrade.cotacaoCompra)}</p>
                       </div>
                     </div>
 
                     {/* Tipo de Saída (Total vs Parcial) */}
-                    <div className="flex bg-[var(--bg-surface-subtle)] p-1 rounded-xl border border-[var(--border-color)]">
+                    <div className="flex h-8 bg-[var(--bg-surface-subtle)] p-0.5 rounded-lg border border-[var(--border-color)]">
                       <button
                         type="button"
-                        className={`flex-1 py-2 text-xs font-normal rounded-lg transition-colors cursor-pointer ${
+                        className={`flex-1 h-7 text-xs font-normal rounded-md transition-colors cursor-pointer flex items-center justify-center ${
                           !isParcialMode
                             ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -2430,7 +2502,7 @@ export default function TradeDeskView({
                       </button>
                       <button
                         type="button"
-                        className={`flex-1 py-2 text-xs font-normal rounded-lg transition-colors cursor-pointer ${
+                        className={`flex-1 h-7 text-xs font-normal rounded-md transition-colors cursor-pointer flex items-center justify-center ${
                           isParcialMode
                             ? 'bg-violet-600 text-white shadow-xs'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -2553,7 +2625,7 @@ export default function TradeDeskView({
                               <input
                                 type="number"
                                 step="any"
-                                className="input-padrao border-violet-500/50 focus:border-violet-500 text-sm py-1.5 font-normal font-mono"
+                                className="input-padrao border-violet-500/50 focus:border-violet-500 font-normal font-mono"
                                 value={modalEncerramento.quantidadeSaida}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value);
@@ -2569,7 +2641,7 @@ export default function TradeDeskView({
                                   <button
                                     key={pct}
                                     type="button"
-                                    className="px-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-main)] text-xs font-normal rounded-lg border border-[var(--border-color)] cursor-pointer"
+                                    className="h-8 px-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-main)] text-xs font-normal rounded-md border border-[var(--border-color)] cursor-pointer"
                                     onClick={() => {
                                       setModalEncerramento({
                                         ...modalEncerramento,
@@ -2594,7 +2666,7 @@ export default function TradeDeskView({
 
                           {/* Painel de Rebalanceamento do Restante */}
                           {isTruePartialPreview && (
-                            <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] space-y-3">
+                            <div className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] space-y-2.5">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-medium text-[var(--text-main)]">
                                   Rebalanceamento do Restante
@@ -2627,7 +2699,7 @@ export default function TradeDeskView({
                                   <button
                                     type="button"
                                     onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'KEEP' }))}
-                                    className={`px-2 py-1.5 rounded-lg text-[10px] border transition-colors cursor-pointer ${
+                                    className={`h-8 px-2 rounded-md text-[11px] border transition-colors cursor-pointer truncate ${
                                       modalEncerramento.stopMode === 'KEEP'
                                         ? 'bg-blue-600/15 border-blue-500/50 text-blue-500'
                                         : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
@@ -2638,7 +2710,7 @@ export default function TradeDeskView({
                                   <button
                                     type="button"
                                     onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'BREAKEVEN' }))}
-                                    className={`px-2 py-1.5 rounded-lg text-[10px] border transition-colors cursor-pointer ${
+                                    className={`h-8 px-2 rounded-md text-[11px] border transition-colors cursor-pointer truncate ${
                                       modalEncerramento.stopMode === 'BREAKEVEN'
                                         ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-500'
                                         : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
@@ -2649,7 +2721,7 @@ export default function TradeDeskView({
                                   <button
                                     type="button"
                                     onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'CUSTOM' }))}
-                                    className={`px-2 py-1.5 rounded-lg text-[10px] border transition-colors cursor-pointer ${
+                                    className={`h-8 px-2 rounded-md text-[11px] border transition-colors cursor-pointer ${
                                       modalEncerramento.stopMode === 'CUSTOM'
                                         ? 'bg-violet-500/15 border-violet-500/50 text-violet-400'
                                         : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
@@ -2667,7 +2739,7 @@ export default function TradeDeskView({
                                     onChange={(e) =>
                                       setModalEncerramento((prev) => ({ ...prev, customStopLoss: e.target.value }))
                                     }
-                                    className="input-padrao text-xs font-mono py-1.5 mt-1"
+                                    className="input-padrao font-mono mt-1"
                                   />
                                 )}
                               </div>
@@ -2708,9 +2780,9 @@ export default function TradeDeskView({
                     })()}
 
                     {/* Campos de Saída */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="flex flex-col">
-                        <label className="text-xs text-[var(--text-muted)] font-normal mb-1">
+                        <label className="text-[11px] text-[var(--text-muted)] font-normal mb-1">
                           Data e Hora de Saída
                         </label>
                         <input
@@ -2722,13 +2794,13 @@ export default function TradeDeskView({
                       </div>
 
                       <div className="flex flex-col">
-                        <label className="text-xs text-[var(--text-muted)] font-normal mb-1">
+                        <label className="text-[11px] text-[var(--text-muted)] font-normal mb-1">
                           Cotação de Saída ($)
                         </label>
                         <input
                           type="number"
                           step="any"
-                          className="input-padrao text-base font-mono font-normal"
+                          className="input-padrao font-mono font-normal"
                           placeholder="Ex: 65000.00"
                           value={modalEncerramento.cotacaoSaida}
                           onChange={(e) => setModalEncerramento({ ...modalEncerramento, cotacaoSaida: e.target.value })}
@@ -2812,7 +2884,7 @@ export default function TradeDeskView({
                           <select
                             value={diaryState.gatilhoEntrada}
                             onChange={(e) => updateDiaryField('gatilhoEntrada', e.target.value)}
-                            className="w-full h-9 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500"
+                            className="w-full h-8 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500"
                           >
                             <option value="">Selecionar gatilho...</option>
                             <option value="SALA_DE_SINAIS">Sala de Sinais</option>
@@ -3083,7 +3155,7 @@ export default function TradeDeskView({
                         <button
                           type="button"
                           onClick={handleSaveDiaryOnly}
-                          className="px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 text-xs transition-colors cursor-pointer"
+                          className="h-8 px-3 rounded-md border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 text-xs transition-colors cursor-pointer"
                         >
                           Salvar só o Diário
                         </button>
@@ -3101,7 +3173,7 @@ export default function TradeDeskView({
               </div>
 
               {/* Sticky Footer (sempre visível no smartphone) */}
-              <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-[var(--border-color)] bg-[var(--bg-surface)] flex items-center gap-3">
+              <div className="shrink-0 px-4 py-2.5 border-t border-[var(--border-color)] bg-[var(--bg-surface)] flex items-center gap-3">
                 {modalEncerramento.activeTab === 'DIARIO' && hasValidExitPrice && (
                   <div className="text-left shrink-0">
                     <span className="text-[10px] text-[var(--text-muted)] block leading-none">PNL Est.</span>
@@ -3112,7 +3184,7 @@ export default function TradeDeskView({
                 )}
                 <button
                   type="button"
-                  className={`flex-1 min-h-[42px] text-white text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                  className={`flex-1 h-8 text-white text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     !canSubmit
                       ? 'bg-zinc-700 cursor-not-allowed opacity-50'
                       : 'bg-blue-600 hover:bg-blue-500'
@@ -3205,11 +3277,11 @@ export default function TradeDeskView({
         };
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 select-none">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 select-none">
             <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-main)] rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] transition-colors">
               
               {/* Header Fixo */}
-              <div className="p-6 border-b border-[var(--border-color)] flex justify-between items-start">
+              <div className="p-4 sm:p-5 border-b border-[var(--border-color)] flex justify-between items-start">
                 <div>
                   <div className="flex items-center gap-3 mb-1">
                     <span className={`px-2 py-0.5 text-xs font-normal rounded-md ${
@@ -3235,12 +3307,12 @@ export default function TradeDeskView({
                 </div>
                 <button 
                   onClick={() => setModalDetalhes({ isOpen: false, trade: null, abaAtiva: 'RESUMO' })}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 cursor-pointer"
+                  className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
                 >✕</button>
               </div>
 
               {/* Navegação de Abas */}
-              <div className="flex px-6 pt-4 border-b border-[var(--border-color)] gap-6">
+              <div className="flex px-4 sm:px-5 pt-3 border-b border-[var(--border-color)] gap-5">
                 {[
                   { id: 'RESUMO', label: 'Resumo' },
                   { id: 'DIARIO', label: 'Diário de Trade' },
@@ -3249,7 +3321,7 @@ export default function TradeDeskView({
                   <button
                     key={aba.id}
                     onClick={() => setModalDetalhes({ ...modalDetalhes, abaAtiva: aba.id as 'RESUMO' | 'DIARIO' | 'EXECUCAO' })}
-                    className={`pb-3 text-sm font-normal transition-colors border-b-2 cursor-pointer ${
+                    className={`pb-2.5 text-xs sm:text-sm font-normal transition-colors border-b-2 cursor-pointer ${
                       modalDetalhes.abaAtiva === aba.id 
                         ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400' 
                         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -3261,7 +3333,7 @@ export default function TradeDeskView({
               </div>
 
               {/* Conteúdo Rolável */}
-              <div className="p-6 overflow-y-auto flex-1 text-[var(--text-main)] font-normal">
+              <div className="p-4 sm:p-5 overflow-y-auto flex-1 text-[var(--text-main)] font-normal">
                 
                 {/* ABA: RESUMO */}
                 {modalDetalhes.abaAtiva === 'RESUMO' && (
@@ -3571,10 +3643,10 @@ export default function TradeDeskView({
 
       {/* MODAL DE CONFIRMAÇÃO: EXCLUIR REGISTRO(S) */}
       {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-sm w-full p-4 sm:p-5 shadow-2xl space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4" />
               </div>
               <div>
@@ -3591,14 +3663,14 @@ export default function TradeDeskView({
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-normal text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] transition-colors cursor-pointer"
+                className="btn-secondary text-xs"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={() => executeDeleteIds(deleteConfirm.ids)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
+                className="h-8 px-3 rounded-md text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
               >
                 Remover
               </button>
