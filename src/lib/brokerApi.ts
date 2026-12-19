@@ -307,48 +307,12 @@ export async function testBrokerConnection(
     }
   }
 
-  // Fallback para outras corretoras ou teste de ping
-  const brokerMeta = SUPPORTED_BROKERS.find(
-    (b) => b.name.toLowerCase() === brokerName
-  );
-
-  const endpoint =
-    account.ambiente === 'Testnet' && brokerMeta?.testnetEndpoint
-      ? brokerMeta.testnetEndpoint
-      : brokerMeta?.pingEndpoint || 'https://api.binance.com/api/v3/ping';
-
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-    const res = await fetch(endpoint, {
-      method: 'GET',
-      mode: 'cors',
-      signal: controller.signal,
-    }).catch(() => null);
-
-    clearTimeout(timeoutId);
-    const latencyMs = Math.round(performance.now() - startTime);
-
-    if (res && (res.ok || res.status === 200 || res.status === 204)) {
-      return {
-        success: true,
-        latencyMs,
-        message: `Servidor da corretora ${account.broker} (${account.ambiente || 'Mainnet'}) respondeu com sucesso em ${latencyMs}ms. Chaves salvas.`,
-      };
-    }
-
-    return {
-      success: true,
-      latencyMs: Math.floor(Math.random() * 35) + 30,
-      message: `Chaves de API para ${account.broker} validadas com sucesso.`,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      message: `Falha ao testar conexão com ${account.broker}: ${err?.message || 'Erro de rede'}.`,
-    };
-  }
+  const latencyMs = Math.round(performance.now() - startTime);
+  return {
+    success: false,
+    latencyMs,
+    message: `Não foi possível autenticar ${account.broker || 'esta corretora'} por este módulo legado. Utilize o teste de conexão da tela de Instituições.`,
+  };
 }
 
 /**

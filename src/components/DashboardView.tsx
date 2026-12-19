@@ -345,7 +345,7 @@ export default function DashboardView({
                   onClick={() => setScope(item.id)}
                   className={`h-7 px-2.5 rounded text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center ${
                     scope === item.id
-                      ? 'bg-blue-600 text-white font-medium'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-medium'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -363,7 +363,7 @@ export default function DashboardView({
                 setAccountFilter('Todos');
               }}
               aria-label="Filtrar por instituição"
-              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] cursor-pointer"
             >
               <option value="Todos">Todas Instituições</option>
               {availableInstitutions.map((name) => (
@@ -377,7 +377,7 @@ export default function DashboardView({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta"
-              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer max-w-[200px]"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] cursor-pointer max-w-[200px]"
             >
               <option value="Todos">Todas Contas</option>
               {accountFilterOptions.map((opt) => (
@@ -443,7 +443,7 @@ export default function DashboardView({
 
               <span
                 className={`inline-flex items-center gap-1 tabular-nums font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
-                  snapshot.totalPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                  snapshot.totalPnlUsd >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'
                 }`}
               >
                 {snapshot.totalPnlUsd >= 0 ? (
@@ -479,7 +479,7 @@ export default function DashboardView({
               </span>
               <span
                 className={`tabular-nums font-mono text-sm sm:text-[15px] font-bold whitespace-nowrap leading-tight ${
-                  snapshot.realizedPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                  snapshot.realizedPnlUsd >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'
                 }`}
               >
                 {fmt(snapshot.realizedPnlUsd, { signed: true })}
@@ -492,7 +492,7 @@ export default function DashboardView({
               </span>
               <span
                 className={`tabular-nums font-mono text-sm sm:text-[15px] font-bold whitespace-nowrap leading-tight ${
-                  snapshot.openPnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                  snapshot.openPnlUsd >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'
                 }`}
               >
                 {fmt(snapshot.openPnlUsd, { signed: true })}
@@ -536,13 +536,13 @@ export default function DashboardView({
               <div className="flex items-baseline gap-1 whitespace-nowrap font-mono tabular-nums leading-tight">
                 <span
                   className={`text-sm sm:text-[15px] font-bold ${
-                    snapshot.openStopRiskUsd > 0 ? 'text-rose-500' : 'text-[var(--text-main)]'
+                    snapshot.openStopRiskUsd > 0 ? 'text-[var(--color-short)]' : 'text-[var(--text-main)]'
                   }`}
                 >
                   {snapshot.openStopRiskUsd > 0 ? `-${fmt(snapshot.openStopRiskUsd)}` : fmt(0)}
                 </span>
                 {snapshot.openTradesWithoutStop > 0 && (
-                  <span className="text-[11px] text-amber-500">
+                  <span className="text-[11px] text-[var(--accent-warn)]">
                     ({snapshot.openTradesWithoutStop} s/SL)
                   </span>
                 )}
@@ -556,7 +556,7 @@ export default function DashboardView({
               <div className="flex items-baseline gap-1 font-mono tabular-nums whitespace-nowrap leading-tight">
                 <span
                   className={`text-sm sm:text-[15px] font-bold ${
-                    snapshot.maxDrawdownPercent > 0 ? 'text-rose-500' : 'text-[var(--text-main)]'
+                    snapshot.maxDrawdownPercent > 0 ? 'text-[var(--color-short)]' : 'text-[var(--text-main)]'
                   }`}
                 >
                   {snapshot.maxDrawdownPercent > 0 ? `-${snapshot.maxDrawdownPercent.toFixed(2)}%` : '0.00%'}
@@ -616,14 +616,14 @@ export default function DashboardView({
                 <AreaChart data={chartHistory} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                   <defs>
                     <linearGradient id="dashboardAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563eb" stopOpacity={0.18} />
-                      <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                      <stop offset="5%" stopColor={isDark ? '#7BB2FF' : '#1D4ED8'} stopOpacity={0.2} />
+                      <stop offset="95%" stopColor={isDark ? '#7BB2FF' : '#1D4ED8'} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#f1f5f9'} vertical={false} />
-                  <XAxis dataKey="data" stroke={isDark ? '#64748b' : '#94a3b8'} fontSize={10} tickLine={false} axisLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#262C34' : '#D6D9DE'} vertical={false} />
+                  <XAxis dataKey="data" stroke={isDark ? '#8E867C' : '#677076'} fontSize={10} tickLine={false} axisLine={false} minTickGap={28} />
                   <YAxis
-                    stroke={isDark ? '#64748b' : '#94a3b8'}
+                    stroke={isDark ? '#8E867C' : '#677076'}
                     fontSize={10}
                     tickLine={false}
                     axisLine={false}
@@ -632,11 +632,11 @@ export default function DashboardView({
                   />
                   <Tooltip
                     contentStyle={{
-                      background: isDark ? '#111726' : '#ffffff',
-                      border: `1px solid ${isDark ? '#1e293b' : '#e2e8f0'}`,
+                      background: isDark ? '#0F1216' : '#FFFFFF',
+                      border: `1px solid ${isDark ? '#262C34' : '#D6D9DE'}`,
                       borderRadius: '0.5rem',
                       fontSize: '11px',
-                      color: isDark ? '#f8fafc' : '#0f172a',
+                      color: isDark ? '#F2F4F7' : '#0E1116',
                     }}
                     formatter={(v: any) => {
                       const num = parseFloat(v) || 0;
@@ -647,7 +647,7 @@ export default function DashboardView({
                       return [formatted, scope === 'hold' ? 'Valor' : 'Saldo'];
                     }}
                   />
-                  <Area type="monotone" dataKey="valor" stroke="#2563eb" strokeWidth={2} fillOpacity={1} fill="url(#dashboardAreaGradient)" />
+                  <Area type="monotone" dataKey="valor" stroke={isDark ? '#7BB2FF' : '#1D4ED8'} strokeWidth={2} fillOpacity={1} fill="url(#dashboardAreaGradient)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -673,12 +673,12 @@ export default function DashboardView({
                     ? (item.valueUsd / snapshot.totalAllocationUsd) * 100
                     : 0;
                 const barColors = [
-                  'bg-blue-500',
-                  'bg-emerald-500',
-                  'bg-sky-400',
-                  'bg-indigo-400',
-                  'bg-slate-400',
-                  'bg-slate-500/60',
+                  'bg-[var(--accent-primary-fg)]',
+                  'bg-[var(--accent-info)]',
+                  'bg-[var(--accent-warn)]',
+                  'bg-[var(--text-muted)]',
+                  'bg-[var(--text-subtle)]',
+                  'bg-[var(--border-hover)]',
                 ];
                 const isOthers = 'isOthers' in item && item.isOthers;
                 const selectedColor = isOthers ? barColors[5] : barColors[idx % 5];
@@ -749,7 +749,7 @@ export default function DashboardView({
                     setInstitutionFilter('Todos');
                     setAccountFilter('Todos');
                   }}
-                  className="text-[11px] text-blue-500 hover:text-blue-400 cursor-pointer"
+                  className="text-[11px] text-[var(--accent-info)] hover:opacity-80 cursor-pointer"
                 >
                   Limpar filtro
                 </button>
@@ -779,7 +779,7 @@ export default function DashboardView({
                     }}
                     className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-blue-500/10 border-blue-500/50'
+                        ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/50'
                         : 'bg-[var(--bg-surface-subtle)]/35 border-[var(--border-color)] hover:border-[var(--border-hover)]'
                     }`}
                   >
@@ -812,7 +812,7 @@ export default function DashboardView({
                       <span className="text-[var(--text-muted)]">
                         {acc.totalTradesCount}t · {acc.spotAssetsCount}s
                       </span>
-                      <span className={acc.pnlUsd >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                      <span className={acc.pnlUsd >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}>
                         {fmt(acc.pnlUsd, { signed: true })}
                       </span>
                     </div>

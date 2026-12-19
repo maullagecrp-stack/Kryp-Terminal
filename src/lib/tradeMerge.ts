@@ -21,6 +21,10 @@ export interface TradeExitSnapshot {
   quantidade_restante_pos: number;
   pnl_realizado_usd: number;
   taxa_proporcional_usd: number;
+  taxa_saida_usd?: number;
+  funding_ajuste_usd?: number;
+  pnl_corretora_override_usd?: number | null;
+  ajuste_manual_usd?: number;
   alvo_label?: string | null;
   stop_loss_rebalanceado?: number | null;
 }
@@ -668,6 +672,13 @@ export function parseTradeExitHistory(notas?: string): TradeExitSnapshot[] {
       quantidade_restante_pos: Number(item.quantidade_restante_pos ?? 0),
       pnl_realizado_usd: Number(item.pnl_realizado_usd ?? 0),
       taxa_proporcional_usd: Number(item.taxa_proporcional_usd ?? 0),
+      taxa_saida_usd: Number(item.taxa_saida_usd ?? 0),
+      funding_ajuste_usd: Number(item.funding_ajuste_usd ?? 0),
+      pnl_corretora_override_usd:
+        item.pnl_corretora_override_usd !== undefined && item.pnl_corretora_override_usd !== null
+          ? Number(item.pnl_corretora_override_usd)
+          : null,
+      ajuste_manual_usd: Number(item.ajuste_manual_usd ?? 0),
       alvo_label: item.alvo_label ? String(item.alvo_label) : null,
       stop_loss_rebalanceado:
         item.stop_loss_rebalanceado !== undefined && item.stop_loss_rebalanceado !== null
@@ -683,8 +694,11 @@ export function getRemainingTradeFee(
   if (totalFee <= 0 || trade.status !== 'Aberto') return 0;
   const exits = parseTradeExitHistory(trade.notas);
   if (exits.length === 0) return totalFee;
-  const deducted = exits.reduce((acc, ex) => acc + (Number(ex.taxa_proporcional_usd) || 0), 0);
-  return Math.max(0, Number((totalFee - deducted).toFixed(4)));
+  const deducted = exits.reduce(
+    (acc, ex) => acc + (Number(ex.taxa_proporcional_usd) || 0) + (Number(ex.taxa_saida_usd) || 0),
+    0
+  );
+  return Math.max(0, Number((totalFee - deducted).toFixed(8)));
 }
 
 export function rebalanceTargetClosePercentsAfterPartialExit(
@@ -746,6 +760,9 @@ export interface ApplyTradeExitInput {
   exitPrice: number;
   exitDate: string;
   exitQty: number;
+  exitFeeUsd?: number;
+  fundingAdjustmentUsd?: number;
+  overrideNetPnlUsd?: number | null;
   newStopLoss?: number | null;
   rebalanceRemainingTargets?: boolean;
   hitTargetIndex?: number | null;
@@ -756,7 +773,11 @@ export interface ApplyTradeExitInput {
 export interface ApplyTradeExitResult {
   updatedTrade: Trade;
   exitPnl: number;
+  grossPnl: number;
   taxaProporcional: number;
+  exitFeeUsd: number;
+  fundingAdjustmentUsd: number;
+  manualAdjustmentUsd: number;
   isFullClose: boolean;
   newRemaining: number;
 }
@@ -778,15 +799,29 @@ export function applyTradeExit(trade: Trade, input: ApplyTradeExitInput): ApplyT
   const ratioClosed = currentRemaining > 0 ? Math.min(1, realizedQty / currentRemaining) : 1;
   const taxaProporcional = isFullClose
     ? remainingFee
-    : Number((remainingFee * ratioClosed).toFixed(4));
+    : Number((remainingFee * ratioClosed).toFixed(8));
+
+  const exitFeeUsd = Math.max(0, Number(input.exitFeeUsd) || 0);
+  const fundingAdjustmentUsd = Number.isFinite(Number(input.fundingAdjustmentUsd))
+    ? Number(input.fundingAdjustmentUsd)
+    : 0;
 
   const mult = getTradeLeverage(trade);
   const isShort = normalizeDirection(trade.tipo_operacao) === 'Short';
   const grossPnl = isShort
     ? (trade.preco_compra - exitPrice) * realizedQty * mult
     : (exitPrice - trade.preco_compra) * realizedQty * mult;
-  const exitPnl = Number((grossPnl - taxaProporcional).toFixed(4));
-  const totalRealizedPnl = Number(((Number(trade.pnl_realizado) || 0) + exitPnl).toFixed(4));
+  const calculatedNetPnl = grossPnl - taxaProporcional - exitFeeUsd + fundingAdjustmentUsd;
+  const hasOverride =
+    input.overrideNetPnlUsd !== undefined &&
+    input.overrideNetPnlUsd !== null &&
+    Number.isFinite(Number(input.overrideNetPnlUsd));
+  const exitPnl = Number((hasOverride ? Number(input.overrideNetPnlUsd) : calculatedNetPnl).toFixed(6));
+  const manualAdjustmentUsd = hasOverride
+    ? Number((exitPnl - calculatedNetPnl).toFixed(6))
+    : 0;
+  const totalRealizedPnl = Number(((Number(trade.pnl_realizado) || 0) + exitPnl).toFixed(6));
+  const updatedTotalFeeUsd = Number(((Number(trade.taxa_corretora_usd) || 0) + exitFeeUsd).toFixed(8));
 
   const updatedStopLoss =
     !isFullClose && input.newStopLoss !== undefined ? input.newStopLoss : trade.stop_loss;
@@ -801,6 +836,10 @@ export function applyTradeExit(trade: Trade, input: ApplyTradeExitInput): ApplyT
     quantidade_restante_pos: newRemaining,
     pnl_realizado_usd: exitPnl,
     taxa_proporcional_usd: taxaProporcional,
+    taxa_saida_usd: Number(exitFeeUsd.toFixed(8)),
+    funding_ajuste_usd: Number(fundingAdjustmentUsd.toFixed(8)),
+    pnl_corretora_override_usd: hasOverride ? exitPnl : null,
+    ajuste_manual_usd: manualAdjustmentUsd,
     alvo_label:
       input.hitTargetIndex !== null && input.hitTargetIndex !== undefined
         ? `Alvo ${input.hitTargetIndex + 1}`
@@ -871,6 +910,7 @@ export function applyTradeExit(trade: Trade, input: ApplyTradeExitInput): ApplyT
 
   const updatedTrade: Trade = {
     ...trade,
+    taxa_corretora_usd: updatedTotalFeeUsd,
     stop_loss: updatedStopLoss,
     quantidade_restante: newRemaining,
     pnl_realizado: totalRealizedPnl,
@@ -883,7 +923,11 @@ export function applyTradeExit(trade: Trade, input: ApplyTradeExitInput): ApplyT
   return {
     updatedTrade,
     exitPnl,
+    grossPnl: Number(grossPnl.toFixed(6)),
     taxaProporcional,
+    exitFeeUsd: Number(exitFeeUsd.toFixed(8)),
+    fundingAdjustmentUsd: Number(fundingAdjustmentUsd.toFixed(8)),
+    manualAdjustmentUsd,
     isFullClose,
     newRemaining,
   };

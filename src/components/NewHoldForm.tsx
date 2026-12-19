@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, 
-  Calendar, 
   Info, 
   TrendingUp, 
   TrendingDown, 
@@ -11,7 +10,8 @@ import {
 } from 'lucide-react';
 import { Hold, Instituicao } from '../types';
 import { getPrimaryAccount } from '../lib/institutionAccounts';
-import { getLocalDateTimeInputValue } from '../lib/dateFormat';
+import { getLocalDateTimeInputValue, toLocalDateTimeInputValue } from '../lib/dateFormat';
+import DateTimeInput from './DateTimeInput';
 
 interface NewHoldFormProps {
   institutions: Instituicao[];
@@ -43,12 +43,8 @@ export default function NewHoldForm({
   onCancel,
   onSwitchToTrade
 }: NewHoldFormProps) {
-  const formatForDateTimeInput = (isoOrStr?: string) => {
-    if (!isoOrStr) return getLocalDateTimeInputValue();
-    const d = new Date(isoOrStr);
-    if (!isNaN(d.getTime())) return getLocalDateTimeInputValue(d);
-    return getLocalDateTimeInputValue();
-  };
+  const formatForDateTimeInput = (isoOrStr?: string) =>
+    toLocalDateTimeInputValue(isoOrStr) || getLocalDateTimeInputValue();
 
   const resolveInitialAccountId = (instName: string, existingAccId?: string, existingAccName?: string) => {
     const inst = institutions.find((i) => i.nome.toLowerCase() === instName.toLowerCase());
@@ -285,7 +281,7 @@ export default function NewHoldForm({
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full ${
-              tipoPosicao === 'Long' ? 'bg-emerald-500' : 'bg-rose-500'
+              tipoPosicao === 'Long' ? 'bg-[var(--color-long)]' : 'bg-[var(--color-short)]'
             }`} />
             <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)] whitespace-nowrap">
               {holdToEdit ? `EDITAR HOLD · ${holdToEdit.moeda}` : 'NOVA OPERAÇÃO'}
@@ -305,7 +301,7 @@ export default function NewHoldForm({
                 </button>
                 <button
                   type="button"
-                  className="h-7 px-2.5 rounded-md bg-blue-600 text-white font-medium cursor-default whitespace-nowrap flex items-center"
+                  className="h-7 px-2.5 rounded-md bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-medium cursor-default whitespace-nowrap flex items-center"
                 >
                   Hold
                 </button>
@@ -327,7 +323,7 @@ export default function NewHoldForm({
           <button
             type="submit"
             form="new-hold-form"
-            className="h-8 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+            className="h-8 px-3 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Target className="w-3.5 h-3.5" />
             {holdToEdit ? 'Salvar' : 'Registrar Hold'}
@@ -338,8 +334,8 @@ export default function NewHoldForm({
       <form id="new-hold-form" onSubmit={handleSubmit} className="space-y-2.5 text-xs">
         
         {validationError && (
-          <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-2.5 text-xs text-rose-500 flex items-center gap-2 font-medium">
-            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+          <div className="bg-[var(--accent-destructive-soft)] border border-[var(--accent-destructive)]/25 rounded-xl p-2.5 text-xs text-[var(--accent-destructive)] flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-[var(--accent-destructive)] shrink-0" />
             <span>{validationError}</span>
           </div>
         )}
@@ -356,16 +352,12 @@ export default function NewHoldForm({
               <label className="text-[11px] font-normal text-[var(--text-muted)]">
                 Data / Hora
               </label>
-              <div className="relative">
-                <Calendar className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--text-muted)]" />
-                <input
-                  type="datetime-local"
-                  value={dataHora}
-                  onChange={(e) => setDataHora(e.target.value)}
-                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-8 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
-                  required
-                />
-              </div>
+              <DateTimeInput
+                value={dataHora}
+                onChange={setDataHora}
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-2.5 pr-8 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono tabular-nums"
+                required
+              />
             </div>
 
             <div className="flex flex-col gap-1">
@@ -375,7 +367,7 @@ export default function NewHoldForm({
               <select
                 value={exchange}
                 onChange={(e) => handleExchangeChange(e.target.value)}
-                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs cursor-pointer"
                 required
               >
                 {institutions.map(inst => (
@@ -391,7 +383,7 @@ export default function NewHoldForm({
               <select
                 value={resolvedAccount?.id || ''}
                 onChange={(e) => setContaId(e.target.value)}
-                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs cursor-pointer"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs cursor-pointer"
                 disabled={availableAccounts.length === 0}
               >
                 {availableAccounts.length > 0 ? (
@@ -415,7 +407,7 @@ export default function NewHoldForm({
                 placeholder="BTC"
                 value={moeda}
                 onChange={(e) => setMoeda(e.target.value.toUpperCase())}
-                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] placeholder:text-[var(--text-muted)] uppercase font-normal focus:outline-none focus:border-blue-500 text-xs font-mono"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] placeholder:text-[var(--text-muted)] uppercase font-normal focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono"
                 required
               />
             </div>
@@ -435,8 +427,8 @@ export default function NewHoldForm({
                   }}
                   className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipoPosicao === 'Long'
-                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/50'
+                      ? 'bg-[var(--color-long)] border-[var(--color-long)] text-[var(--on-signal)]'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--color-long)] hover:border-[var(--color-long)]/50'
                   }`}
                 >
                   <TrendingUp className="w-3.5 h-3.5" />
@@ -450,8 +442,8 @@ export default function NewHoldForm({
                   }}
                   className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipoPosicao === 'Short'
-                      ? 'bg-rose-600 border-rose-600 text-white'
-                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-rose-600 dark:text-rose-400 hover:border-rose-500/50'
+                      ? 'bg-[var(--color-short)] border-[var(--color-short)] text-[var(--on-signal)]'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--color-short)] hover:border-[var(--color-short)]/50'
                   }`}
                 >
                   <TrendingDown className="w-3.5 h-3.5" />
@@ -477,7 +469,7 @@ export default function NewHoldForm({
                   onClick={() => setTipo('Compra')}
                   className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipo === 'Compra'
-                      ? 'bg-blue-600 border-blue-600 text-white'
+                      ? 'bg-[var(--accent-info)] border-[var(--accent-info)] text-[#FFFFFF] dark:text-[#05070A]'
                       : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -489,7 +481,7 @@ export default function NewHoldForm({
                   onClick={() => setTipo('Venda')}
                   className={`h-8 text-xs font-medium rounded-lg border cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
                     tipo === 'Venda'
-                      ? 'bg-amber-600 border-amber-600 text-white'
+                      ? 'bg-[var(--accent-warn)] border-[var(--accent-warn)] text-[#FFFFFF] dark:text-[#05070A]'
                       : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -521,7 +513,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={precoCompra}
                   onChange={(e) => handlePrecoCompraChange(e.target.value)}
-                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono tabular-nums"
                   required
                 />
               </div>
@@ -537,7 +529,7 @@ export default function NewHoldForm({
                 placeholder="0.00"
                 value={quantidade}
                 onChange={(e) => handleQuantidadeChange(e.target.value)}
-                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
+                className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono tabular-nums"
                 required
               />
             </div>
@@ -554,7 +546,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={valorInvestido}
                   onChange={(e) => handleValorInvestidoChange(e.target.value)}
-                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] font-normal focus:outline-none focus:border-blue-500 text-xs font-mono tabular-nums"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg pl-6 pr-2.5 text-[var(--text-main)] font-normal focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono tabular-nums"
                   required
                 />
               </div>
@@ -579,7 +571,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={alvo1}
                   onChange={(e) => setAlvo1(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono"
                 />
               </div>
 
@@ -591,7 +583,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={alvo2}
                   onChange={(e) => setAlvo2(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono"
                 />
               </div>
 
@@ -603,7 +595,7 @@ export default function NewHoldForm({
                   placeholder="0.00"
                   value={alvo3}
                   onChange={(e) => setAlvo3(e.target.value.replace(/[^0-9.,]/g, ''))}
-                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 text-xs font-mono"
+                  className="h-8 w-full bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] text-xs font-mono"
                 />
               </div>
             </div>
@@ -619,7 +611,7 @@ export default function NewHoldForm({
               onChange={(e) => setNotas(e.target.value)}
               placeholder="Anotações sobre a operação..."
               rows={2}
-              className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] p-2.5 rounded-lg text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-xs focus:outline-none focus:border-blue-500 leading-relaxed resize-none"
+              className="w-full bg-[var(--bg-input)] border border-[var(--border-color)] p-2.5 rounded-lg text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-xs focus:outline-none focus:border-[var(--accent-primary-fg)] leading-relaxed resize-none"
             />
           </div>
         </div>
@@ -637,7 +629,7 @@ export default function NewHoldForm({
           
           <button
             type="submit"
-            className="h-8 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] rounded-lg text-xs font-medium transition-colors cursor-pointer"
             id="btn-confirm-hold-form-submit"
           >
             {holdToEdit ? 'Salvar Alterações' : 'Registrar Hold'}

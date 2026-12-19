@@ -1,5 +1,5 @@
 import { Trade, Hold, CoinPrice } from '../types';
-import { formatDateDDMMAA } from './dateFormat';
+import { formatDateTimeDDMMAAHHMM } from './dateFormat';
 
 export type PortfolioScope = 'all' | 'trades' | 'hold';
 export type DisplayCurrency = 'USD' | 'BRL';
@@ -266,10 +266,11 @@ function getOpenTradeRemainingFee(trade: Pick<Trade, 'taxa_corretora_usd' | 'not
       return totalFee;
     }
     const deducted = parsed.saidasHistorico.reduce(
-      (acc: number, ex: any) => acc + (Number(ex?.taxa_proporcional_usd) || 0),
+      (acc: number, ex: any) =>
+        acc + (Number(ex?.taxa_proporcional_usd) || 0) + (Number(ex?.taxa_saida_usd) || 0),
       0
     );
-    return Math.max(0, Number((totalFee - deducted).toFixed(4)));
+    return Math.max(0, Number((totalFee - deducted).toFixed(8)));
   } catch {
     return totalFee;
   }
@@ -370,7 +371,7 @@ export function calculatePortfolioSnapshot(
       if (dd > maxDd) maxDd = dd;
     }
 
-    const formatted = formatDateDDMMAA(t.data_hora);
+    const formatted = formatDateTimeDDMMAAHHMM(t.data_hora);
     historyPoints.push({
       data: formatted !== '—' ? formatted : `#${historyPoints.length + 1}`,
       valor: Number(running.toFixed(2)),

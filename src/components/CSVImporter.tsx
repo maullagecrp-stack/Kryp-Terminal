@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { importTradesCSV } from '../actions/trades';
 import { Trade, TradeStatus } from '../types';
+import { toLocalDateTimeInputValue } from '../lib/dateFormat';
 
 interface CSVImporterProps {
   isOpen: boolean;
@@ -99,7 +100,12 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
           return null;
         };
 
-        let dataHora = getVal(['data_hora', 'date(utc)', 'date', 'time', 'timestamp']) || new Date().toISOString();
+        const rawDataHora = getVal(['data_hora', 'date(utc)', 'date', 'time', 'timestamp']);
+        let dataHora = rawDataHora || new Date().toISOString();
+        if (rawDataHora && /^\d{2}\/\d{2}\/\d{2,4}/.test(rawDataHora.trim())) {
+          const normalized = toLocalDateTimeInputValue(rawDataHora.trim());
+          if (normalized) dataHora = normalized;
+        }
         let exchange = getVal(['exchange', 'source', 'broker']) || 'Binance';
         let rawMarket = getVal(['moeda', 'market', 'pair', 'asset', 'symbol']) || 'BTC';
         
@@ -276,7 +282,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
         {/* Header bar */}
         <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
+            <FileSpreadsheet className="w-4 h-4 text-[var(--accent-info)]" />
             <h3 className="text-xs font-normal text-[var(--text-main)]">
               Importar Operações via CSV
             </h3>
@@ -293,8 +299,8 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
         <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3 text-xs">
           
           {error && (
-            <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex gap-2.5 text-rose-500 text-xs leading-relaxed">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+            <div className="bg-[var(--accent-destructive-soft)] border border-[var(--accent-destructive)]/30 p-3 rounded-xl flex gap-2.5 text-[var(--accent-destructive)] text-xs leading-relaxed">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-destructive)]" />
               <div>
                 <strong className="block mb-0.5">Falha no processamento:</strong>
                 {error}
@@ -317,8 +323,8 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-3 ${
                   isDragActive 
-                    ? 'border-emerald-500 bg-emerald-500/5' 
-                    : 'border-[var(--border-color)] hover:border-emerald-500/50 bg-[var(--bg-surface-subtle)]/50 hover:bg-[var(--bg-surface-subtle)]'
+                    ? 'border-[var(--accent-primary-fg)] bg-[var(--accent-primary-soft)]' 
+                    : 'border-[var(--border-color)] hover:border-[var(--border-hover)] bg-[var(--bg-surface-subtle)]/50 hover:bg-[var(--bg-surface-subtle)]'
                 }`}
               >
                 <input 
@@ -330,7 +336,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                 />
                 
                 <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-full text-[var(--text-muted)] shadow-xs">
-                  <Upload className="w-5 h-5 text-emerald-500" />
+                  <Upload className="w-5 h-5 text-[var(--accent-primary-fg)]" />
                 </div>
 
                 <div className="space-y-1">
@@ -347,7 +353,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
               <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
                 <div className="space-y-0.5">
                   <h4 className="text-xs font-normal text-[var(--text-main)] flex items-center gap-1.5">
-                    <Database className="w-3.5 h-3.5 text-emerald-500" />
+                    <Database className="w-3.5 h-3.5 text-[var(--accent-info)]" />
                     Modelo Padronizado CSV
                   </h4>
                   <p className="text-[11px] text-[var(--text-muted)]">
@@ -359,7 +365,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                   onClick={handleDownloadTemplate}
                   className="btn-secondary text-xs shrink-0"
                 >
-                  <Download className="w-3.5 h-3.5 text-emerald-500" />
+                  <Download className="w-3.5 h-3.5 text-[var(--accent-primary-fg)]" />
                   Baixar Modelo
                 </button>
               </div>
@@ -373,14 +379,14 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                 <div className="space-y-0.5">
                   <div className="text-[10px] uppercase font-normal text-[var(--text-muted)]">Resumo da Leitura</div>
                   <div className="text-[var(--text-main)] text-xs font-normal">
-                    Encontradas <span className="text-emerald-500 font-bold">{previewTrades.length}</span> operações válidas.
+                    Encontradas <span className="text-[var(--accent-info)] font-bold">{previewTrades.length}</span> operações válidas.
                   </div>
                 </div>
 
                 <div className="flex gap-2">
                   <button
                     onClick={handleClearPreview}
-                    className="h-8 flex items-center gap-1.5 px-2.5 border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 font-normal rounded-md text-xs cursor-pointer"
+                    className="h-8 flex items-center gap-1.5 px-2.5 border border-[var(--accent-destructive)]/30 bg-[var(--accent-destructive-soft)] hover:bg-[var(--accent-destructive)]/20 text-[var(--accent-destructive)] font-normal rounded-md text-xs cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Descartar
@@ -391,7 +397,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
               {/* Preview table (Top 5 items high density render) */}
               <div className="space-y-2">
                 <h4 className="text-[11px] font-normal text-[var(--text-muted)] flex items-center gap-1">
-                  <Check className="w-3 h-3 text-emerald-500" />
+                  <Check className="w-3 h-3 text-[var(--accent-info)]" />
                   Pré-visualização (Primeiros 5 registros)
                 </h4>
 
@@ -405,7 +411,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                           <div className="flex items-center gap-2">
                             <span className="text-[var(--text-muted)] font-mono text-[10px]">{idx + 1}.</span>
                             <span className={`px-1.5 py-0.5 rounded text-[10px] font-normal ${
-                              isLong ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                              isLong ? 'bg-[var(--color-long-soft)] text-[var(--color-long)] border border-[var(--color-long)]/25' : 'bg-[var(--color-short-soft)] text-[var(--color-short)] border border-[var(--color-short)]/25'
                             }`}>
                               {t.tipo_operacao}
                             </span>
@@ -422,13 +428,13 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
                           <span className={`px-1.5 py-0.5 rounded text-[10px] font-normal ${
                             t.status === 'Aberto' 
                               ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border border-[var(--border-color)]'
-                              : hasGain ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                              : hasGain ? 'bg-[var(--color-long-soft)] text-[var(--color-long)] border border-[var(--color-long)]/25' : 'bg-[var(--color-short-soft)] text-[var(--color-short)] border border-[var(--color-short)]/25'
                           }`}>
                             {t.status}
                           </span>
                           
                           <div className={`text-xs font-normal ${
-                            t.pnl_realizado > 0 ? 'text-emerald-500' : t.pnl_realizado < 0 ? 'text-rose-500' : 'text-[var(--text-muted)]'
+                            t.pnl_realizado > 0 ? 'text-[var(--color-long)]' : t.pnl_realizado < 0 ? 'text-[var(--color-short)]' : 'text-[var(--text-muted)]'
                           }`}>
                             {t.pnl_realizado > 0 ? '+' : ''}${t.pnl_realizado.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </div>
@@ -463,7 +469,7 @@ export default function CSVImporter({ isOpen, onClose, onImportSuccess }: CSVImp
               <button
                 onClick={handleConfirmImport}
                 disabled={loading}
-                className="h-8 flex items-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-normal rounded-md text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+                className="h-8 flex items-center gap-1.5 px-3 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] font-normal rounded-md text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
               >
                 {loading ? (
                   <>

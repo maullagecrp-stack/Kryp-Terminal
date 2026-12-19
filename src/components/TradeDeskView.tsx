@@ -27,7 +27,8 @@ import { Trade, CoinPrice, TradeStatus, Instituicao, PendingExitRequest } from '
 import InstitutionIcon from './InstitutionIcon';
 import CryptoTokenIcon from './CryptoTokenIcon';
 import TablePagination from './TablePagination';
-import { formatDateDDMMAA, formatDateTimeDDMMAAHHMM, getLocalDateTimeInputValue } from '../lib/dateFormat';
+import DateTimeInput from './DateTimeInput';
+import { formatDateTimeDDMMAAHHMM, getLocalDateTimeInputValue } from '../lib/dateFormat';
 import { resolveRecordAccount } from '../lib/institutionAccounts';
 import { calculateTradeTrack } from '../lib/tradeTrack';
 import { getTradeLeverage } from '../lib/portfolioMath';
@@ -55,10 +56,10 @@ const calcTargetPnlPercent = (entryPrice: number, targetVal: number, tipo?: 'Lon
 // COR DO BADGE DE STATUS
 const getStatusColor = (status: string) => {
   switch (status) {
-    case 'ABERTO': return 'bg-orange-600/20 text-orange-400 border-orange-600/40';
-    case 'WIN': return 'bg-green-800/30 text-green-300 border-green-700/50';
-    case 'LOSS': return 'bg-red-800/30 text-red-300 border-red-700/50';
-    default: return 'bg-zinc-600/20 text-zinc-400 border-zinc-600/40'; // FECHADO
+    case 'ABERTO': return 'bg-[var(--accent-info-soft)] text-[var(--accent-info)] border-[var(--accent-info)]/30';
+    case 'WIN': return 'bg-[var(--color-long-soft)] text-[var(--color-long)] border-[var(--color-long)]/30';
+    case 'LOSS': return 'bg-[var(--color-short-soft)] text-[var(--color-short)] border-[var(--color-short)]/30';
+    default: return 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border-[var(--border-color)]'; // FECHADO
   }
 };
 
@@ -89,9 +90,9 @@ const calcularNivelStop = (entryPrice: number, stopPrice: number, percentual: nu
 
 // COR DO PNL
 const getPnlColor = (pnl: number) => {
-  if (pnl > 0) return 'text-green-400';
-  if (pnl < 0) return 'text-red-400';
-  return 'text-zinc-400'; // zero a zero
+  if (pnl > 0) return 'text-[var(--color-long)]';
+  if (pnl < 0) return 'text-[var(--color-short)]';
+  return 'text-[var(--text-muted)]'; // zero a zero
 };
 
 const renderStatusArrow = (trade: { status: string; direcao: 'LONG' | 'SHORT' }) => {
@@ -99,11 +100,11 @@ const renderStatusArrow = (trade: { status: string; direcao: 'LONG' | 'SHORT' })
   let cor;
   switch (trade.status) {
     case 'OPEN':
-    case 'ABERTO':   cor = '#3b82f6'; break;  // blue-500
-    case 'WIN':    cor = '#22c55e'; break;  // green-500
-    case 'LOSS':   cor = '#ef4444'; break;  // red-500
+    case 'ABERTO':   cor = '#1E5F8A'; break;  // blue-500
+    case 'WIN':    cor = '#0B7451'; break;  // green-500
+    case 'LOSS':   cor = '#A61230'; break;  // red-500
     case 'CLOSE':
-    case 'FECHADO':  cor = '#71717a'; break;  // zinc-500
+    case 'FECHADO':  cor = '#5E6775'; break;  // zinc-500
     default:       cor = '#71717a';
   }
 
@@ -226,30 +227,30 @@ const TradeTrackBar: React.FC<TradeTrackBarProps> = ({
 
   const markerColor =
     track.tone === 'profit'
-      ? 'text-emerald-400'
+      ? 'text-[var(--color-long)]'
       : track.tone === 'stop'
-        ? 'text-rose-400'
+        ? 'text-[var(--color-short)]'
         : track.tone === 'entry'
-          ? 'text-blue-400'
-          : 'text-zinc-400';
+          ? 'text-[var(--accent-info)]'
+          : 'text-[var(--text-muted)]';
   const markerBg =
     track.tone === 'profit'
-      ? 'bg-emerald-400'
+      ? 'bg-[var(--color-long)]'
       : track.tone === 'stop'
-        ? 'bg-rose-400'
+        ? 'bg-[var(--color-short)]'
         : track.tone === 'entry'
-          ? 'bg-blue-400'
-          : 'bg-zinc-400';
+          ? 'bg-[var(--accent-info)]'
+          : 'bg-[var(--text-muted)]';
 
   const fillStart = Math.min(track.entryPercent, track.markerPercent);
   const fillWidth = Math.abs(track.markerPercent - track.entryPercent);
   const isProfitSide = track.markerPercent >= track.entryPercent;
   const fillColor =
     track.tone === 'neutral'
-      ? 'bg-zinc-500'
+      ? 'bg-[var(--text-subtle)]'
       : isProfitSide
-        ? 'bg-gradient-to-r from-blue-500 to-emerald-400'
-        : 'bg-gradient-to-l from-amber-500 to-rose-500';
+        ? 'bg-gradient-to-r from-[var(--accent-info)] to-[var(--color-long)]'
+        : 'bg-gradient-to-l from-[var(--accent-warn)] to-[var(--color-short)]';
 
   return (
     <div className={`w-full flex flex-col ${compact ? 'gap-0.5' : 'gap-1'} select-none`}>
@@ -268,12 +269,12 @@ const TradeTrackBar: React.FC<TradeTrackBarProps> = ({
             const labelClass =
               node.tipo === 'stop'
                 ? node.reached
-                  ? 'text-rose-400 font-medium'
-                  : 'text-rose-400/75'
+                  ? 'text-[var(--color-short)] font-medium'
+                  : 'text-[var(--color-short)]/80'
                 : node.tipo === 'entrada'
-                  ? 'text-blue-400 font-medium'
+                  ? 'text-[var(--accent-info)] font-medium'
                   : node.reached
-                    ? 'text-emerald-400 font-medium'
+                    ? 'text-[var(--color-long)] font-medium'
                     : 'text-[var(--text-subtle)]';
 
             return (
@@ -290,7 +291,7 @@ const TradeTrackBar: React.FC<TradeTrackBarProps> = ({
         </div>
 
         {/* Bar + Ticks + Single Moving Marker */}
-        <div className={`relative w-full h-1.5 bg-zinc-800/90 rounded-full ${compact ? 'mt-0.5' : 'mt-1'}`}>
+        <div className={`relative w-full h-1.5 bg-[var(--border-color)] rounded-full ${compact ? 'mt-0.5' : 'mt-1'}`}>
           {/* Directional fill from Entry to current position */}
           {fillWidth > 0.3 && (
             <div
@@ -308,12 +309,12 @@ const TradeTrackBar: React.FC<TradeTrackBarProps> = ({
               key={`tick-${node.label}-${idx}`}
               className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full ${
                 node.tipo === 'stop'
-                  ? 'bg-rose-500/80'
+                  ? 'bg-[var(--color-short)]'
                   : node.tipo === 'entrada'
-                    ? 'bg-blue-400'
+                    ? 'bg-[var(--accent-info)]'
                     : node.reached
-                      ? 'bg-emerald-400'
-                      : 'bg-zinc-600'
+                      ? 'bg-[var(--color-long)]'
+                      : 'bg-[var(--border-hover)]'
               }`}
               style={{ left: `${node.xPercent}%` }}
             />
@@ -531,6 +532,13 @@ export default function TradeDeskView({
     setIsEditingSaldo(false);
   };
 
+  const parseSignedDecimal = (raw: string | number | undefined | null): number | null => {
+    const clean = String(raw ?? '').trim().replace(',', '.');
+    if (!clean || clean === '-' || clean === '+') return null;
+    const num = Number(clean);
+    return Number.isFinite(num) ? num : null;
+  };
+
   // Modal Encerramento State
   const [modalEncerramento, setModalEncerramento] = useState<{
     isOpen: boolean;
@@ -539,6 +547,9 @@ export default function TradeDeskView({
     dataSaida: string;
     tipoSaida: 'TOTAL' | 'PARCIAL';
     quantidadeSaida: string | number;
+    taxaSaidaUsd: string;
+    fundingAjusteUsd: string;
+    pnlOverrideUsd: string;
     hitTargetIndex: number | null;
     stopMode: 'KEEP' | 'BREAKEVEN' | 'CUSTOM';
     customStopLoss: string;
@@ -554,6 +565,9 @@ export default function TradeDeskView({
     dataSaida: getLocalDateTimeInputValue(),
     tipoSaida: 'TOTAL',
     quantidadeSaida: '',
+    taxaSaidaUsd: '',
+    fundingAjusteUsd: '',
+    pnlOverrideUsd: '',
     hitTargetIndex: null,
     stopMode: 'KEEP',
     customStopLoss: '',
@@ -624,6 +638,9 @@ export default function TradeDeskView({
         dataSaida: getLocalDateTimeInputValue(),
         tipoSaida: options?.tipoSaida ?? 'TOTAL',
         quantidadeSaida: options?.quantidadeSaida ?? qtyOpen,
+        taxaSaidaUsd: '',
+        fundingAjusteUsd: '',
+        pnlOverrideUsd: '',
         hitTargetIndex: options?.hitTargetIndex ?? null,
         stopMode: 'KEEP',
         customStopLoss: originalTrade.stop_loss ? String(originalTrade.stop_loss) : '',
@@ -743,7 +760,13 @@ export default function TradeDeskView({
     setAtivoSimulador(ativo);
   };
 
-  // Calcula o PNL em tempo real no modal (considerando alavancagem e taxa proporcional)
+  // Calcula o PNL em tempo real no modal (considerando alavancagem, taxa entrada, taxa saída, funding e ajuste)
+  let grossPnlPreview = 0;
+  let taxaEntradaProporcionalPreview = 0;
+  const taxaSaidaPreview = Math.max(0, parseSignedDecimal(modalEncerramento.taxaSaidaUsd) ?? 0);
+  const fundingAjustePreview = parseSignedDecimal(modalEncerramento.fundingAjusteUsd) ?? 0;
+  const overridePnlVal = parseSignedDecimal(modalEncerramento.pnlOverrideUsd);
+  let calculatedNetPnlPreview = 0;
   let pnlPreview = 0;
   let isWin = false;
 
@@ -761,7 +784,7 @@ export default function TradeDeskView({
     const taxaRestante = origForFee
       ? getRemainingTradeFee(origForFee)
       : parseFloat((modalEncerramento.trade.taxa || 0).toString()) || 0;
-    const taxaProporcional =
+    taxaEntradaProporcionalPreview =
       modalEncerramento.tipoSaida === 'TOTAL'
         ? taxaRestante
         : totalDisponivel > 0
@@ -769,12 +792,15 @@ export default function TradeDeskView({
           : taxaRestante;
 
     if (modalEncerramento.trade.direcao === 'LONG') {
-      pnlPreview = (saida - entrada) * qtdSaindo * mult - taxaProporcional;
+      grossPnlPreview = (saida - entrada) * qtdSaindo * mult;
     } else { // SHORT
-      pnlPreview = (entrada - saida) * qtdSaindo * mult - taxaProporcional;
+      grossPnlPreview = (entrada - saida) * qtdSaindo * mult;
     }
 
-    isWin = pnlPreview > 0;
+    calculatedNetPnlPreview =
+      grossPnlPreview - taxaEntradaProporcionalPreview - taxaSaidaPreview + fundingAjustePreview;
+    pnlPreview = overridePnlVal !== null ? overridePnlVal : calculatedNetPnlPreview;
+    isWin = pnlPreview >= 0;
   }
 
   // Handle adding new trade from inline compact form
@@ -935,9 +961,9 @@ export default function TradeDeskView({
           <span>{label}</span>
           {isActive ? (
             sortDirection === 'asc' ? (
-              <ArrowUp className="w-3 h-3 text-blue-500 stroke-[2]" />
+              <ArrowUp className="w-3 h-3 text-[var(--accent-info)] stroke-[2]" />
             ) : (
-              <ArrowDown className="w-3 h-3 text-blue-500 stroke-[2]" />
+              <ArrowDown className="w-3 h-3 text-[var(--accent-info)] stroke-[2]" />
             )
           ) : (
             <ArrowUpDown className="w-3 h-3 opacity-35 group-hover/th:opacity-85 transition-opacity" />
@@ -1131,12 +1157,12 @@ export default function TradeDeskView({
                       if (e.key === 'Escape') setIsEditingSaldo(false);
                     }}
                     autoFocus
-                    className="w-24 h-8 px-2 text-xs bg-[var(--bg-main)] border border-blue-500 rounded text-[var(--text-main)] font-mono focus:outline-none"
+                    className="w-24 h-8 px-2 text-xs bg-[var(--bg-main)] border border-[var(--accent-primary-fg)] rounded text-[var(--text-main)] font-mono focus:outline-none"
                     placeholder="0.00"
                   />
                   <button
                     onClick={handleSaveSaldo}
-                    className="h-8 w-8 flex items-center justify-center rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shrink-0"
+                    className="h-8 w-8 flex items-center justify-center rounded bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] transition-colors cursor-pointer shrink-0"
                     title="Salvar novo saldo"
                   >
                     <Check className="w-3.5 h-3.5" />
@@ -1158,10 +1184,10 @@ export default function TradeDeskView({
                   }}
                   title="Clique para editar o capital da sua banca"
                 >
-                  <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)] group-hover:text-blue-400 transition-colors leading-tight">
+                  <span className="text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums text-[var(--text-main)] group-hover:text-[var(--accent-info)] transition-colors leading-tight">
                     ${saldoBanca.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <Pencil className="w-3 h-3 text-[var(--text-subtle)] opacity-70 group-hover:opacity-100 group-hover:text-blue-400 transition-colors shrink-0" />
+                  <Pencil className="w-3 h-3 text-[var(--text-subtle)] opacity-70 group-hover:opacity-100 group-hover:text-[var(--accent-info)] transition-colors shrink-0" />
                 </div>
               )}
             </div>
@@ -1186,7 +1212,7 @@ export default function TradeDeskView({
               <span className="text-[10px] font-normal uppercase tracking-wider text-[var(--text-muted)] leading-none mb-1.5">
                 Resultado
               </span>
-              <span className={`text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums leading-tight ${pnlTotal >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              <span className={`text-base sm:text-[17px] font-bold font-mono tracking-tight tabular-nums leading-tight ${pnlTotal >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}>
                 {pnlTotal >= 0 ? '+' : '-'}${Math.abs(pnlTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
@@ -1244,19 +1270,19 @@ export default function TradeDeskView({
             <span className="text-[var(--border-color)] hidden sm:inline">·</span>
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1">
-                <span className="font-mono text-xs font-semibold text-blue-500 tabular-nums">{countAberto}</span>
+                <span className="font-mono text-xs font-semibold text-[var(--accent-info)] tabular-nums">{countAberto}</span>
                 <span className="text-[11px] text-[var(--text-muted)]">Aberto</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="font-mono text-xs font-semibold text-emerald-500 tabular-nums">{countGanho}</span>
+                <span className="font-mono text-xs font-semibold text-[var(--color-long)] tabular-nums">{countGanho}</span>
                 <span className="text-[11px] text-[var(--text-muted)]">Ganho</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="font-mono text-xs font-semibold text-rose-500 tabular-nums">{countPerda}</span>
+                <span className="font-mono text-xs font-semibold text-[var(--color-short)] tabular-nums">{countPerda}</span>
                 <span className="text-[11px] text-[var(--text-muted)]">Perda</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="font-mono text-xs font-semibold text-slate-400 tabular-nums">{countFechado}</span>
+                <span className="font-mono text-xs font-semibold text-[var(--text-muted)] tabular-nums">{countFechado}</span>
                 <span className="text-[11px] text-[var(--text-muted)]">Fechado</span>
               </span>
             </div>
@@ -1270,14 +1296,14 @@ export default function TradeDeskView({
                 placeholder="Buscar ativo..."
                 value={tickerFilter}
                 onChange={(e) => setTickerFilter(e.target.value)}
-                className="h-8 pl-8 pr-2.5 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 transition-colors font-normal"
+                className="h-8 pl-8 pr-2.5 w-[130px] bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary-fg)] transition-colors font-normal"
               />
             </div>
 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Todos Status</option>
               <option value="Aberto">Abertos</option>
@@ -1292,7 +1318,7 @@ export default function TradeDeskView({
                 setAccountFilter('Todos');
               }}
               aria-label="Filtrar por instituição"
-              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] cursor-pointer transition-colors font-normal"
             >
               <option value="Todos">Todas Corretoras</option>
               {availableExchanges.map((name) => (
@@ -1306,7 +1332,7 @@ export default function TradeDeskView({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta"
-              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-blue-500 cursor-pointer transition-colors font-normal max-w-[190px]"
+              className="h-8 bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-xs rounded-md px-2.5 text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] cursor-pointer transition-colors font-normal max-w-[190px]"
             >
               <option value="Todos">Todas Contas</option>
               {availableAccounts.map((acc) => (
@@ -1320,7 +1346,7 @@ export default function TradeDeskView({
 
         {/* Barra contextual de seleção múltipla */}
         {selectedTradeIds.size > 0 && (
-          <div className="mb-2.5 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-2.5 px-3 py-2 rounded-lg bg-[var(--accent-destructive-soft)] border border-[var(--accent-destructive)]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-main)] tabular-nums">
               <strong>{selectedTradeIds.size}</strong>{' '}
               {selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}
@@ -1343,7 +1369,7 @@ export default function TradeDeskView({
                     message: `Tem certeza de que deseja remover ${selectedTradeIds.size} ${selectedTradeIds.size === 1 ? 'operação selecionada' : 'operações selecionadas'}? Esta ação não pode ser desfeita.`,
                   })
                 }
-                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-[var(--accent-destructive)] hover:bg-[var(--accent-destructive-hover)] text-[#FFFFFF] dark:text-[#05070A] text-xs font-medium transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Excluir selecionados ({selectedTradeIds.size})</span>
@@ -1386,7 +1412,7 @@ export default function TradeDeskView({
                 <div
                   key={`mobile-${originalTrade.id || 'trade'}-${index}`}
                   className={`bg-[var(--bg-surface)] border rounded-lg p-3 space-y-2.5 transition-colors ${
-                    isSelected ? 'border-blue-500/60 bg-blue-500/5' : 'border-[var(--border-color)]'
+                    isSelected ? 'border-[var(--accent-info)]/60 bg-[var(--accent-info-soft)]' : 'border-[var(--border-color)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1396,23 +1422,23 @@ export default function TradeDeskView({
                         checked={isSelected}
                         onChange={() => toggleTradeSelect(originalTrade.id)}
                         aria-label={`Selecionar ${originalTrade.moeda}`}
-                        className="w-4 h-4 rounded border-[var(--border-color)] accent-blue-600 cursor-pointer shrink-0"
+                        className="w-4 h-4 rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] cursor-pointer shrink-0"
                       />
                       <CryptoTokenIcon ticker={originalTrade.moeda} size={20} />
                       <span className="text-sm font-medium text-[var(--text-main)]">{originalTrade.moeda}</span>
                       <span
                         className={`inline-flex items-center justify-center h-[20px] px-1.5 rounded text-[10px] leading-none font-mono tabular-nums border ${
                           isShort
-                            ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
-                            : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                            ? 'bg-[var(--color-short-soft)] text-[var(--color-short)] border-[var(--color-short)]/30'
+                            : 'bg-[var(--color-long-soft)] text-[var(--color-long)] border-[var(--color-long)]/30'
                         }`}
                         title={`${isShort ? 'SHORT' : 'LONG'} · Alavancagem ${mult}x`}
                       >
                         {mult}X
                       </span>
                     </div>
-                    <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
-                      {formatDateDDMMAA(originalTrade.data_hora)}
+                    <span className="text-[11px] tabular-nums text-[var(--text-muted)] whitespace-nowrap shrink-0">
+                      {formatDateTimeDDMMAAHHMM(originalTrade.data_hora)}
                     </span>
                   </div>
 
@@ -1436,7 +1462,7 @@ export default function TradeDeskView({
                     </div>
                     <div className="text-right">
                       <span className="text-[10px] text-[var(--text-muted)] block">Resultado</span>
-                      <span className={isGain ? 'text-emerald-500' : 'text-rose-500'}>
+                      <span className={isGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}>
                         {isGain ? '+' : '-'}${Math.abs(pnlVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
@@ -1471,51 +1497,54 @@ export default function TradeDeskView({
                     </span>
                     <div className="flex items-center gap-1.5">
                       {originalTrade.status === 'Aberto' ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => openExitModalForTrade(originalTrade)}
-                            className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-xs text-[var(--text-main)] cursor-pointer flex items-center"
-                          >
-                            Saída
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setModalDetalhes({
-                              isOpen: true,
-                              trade: {
-                                ...originalTrade,
-                                ticker: originalTrade.moeda,
-                                ativo: originalTrade.moeda,
-                                dataEntrada: originalTrade.data_hora,
-                                cotacaoCompra: originalTrade.preco_compra,
-                                compra: originalTrade.preco_compra,
-                                quantidade: originalTrade.quantidade,
-                                quantidadeRestante: qty,
-                                direcao: isShort ? 'SHORT' : 'LONG',
-                                stopLoss: originalTrade.stop_loss || 0,
-                                targets: [
-                                  originalTrade.alvo_1,
-                                  originalTrade.alvo_2,
-                                  originalTrade.alvo_3,
-                                  originalTrade.alvo_4,
-                                  originalTrade.alvo_5,
-                                  originalTrade.alvo_6,
-                                ],
-                                alavancagem: mult,
-                                pnl: pnlVal,
-                                status: 'ABERTO',
-                                originalTrade,
-                              },
-                              abaAtiva: parseTradeEntryHistory(originalTrade.notas).length > 1 ? 'EXECUCAO' : 'RESUMO',
-                            })}
-                            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-                            title="Detalhes / Entradas"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => openExitModalForTrade(originalTrade)}
+                          className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-xs text-[var(--text-main)] cursor-pointer flex items-center"
+                        >
+                          Saída
+                        </button>
                       ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setModalDetalhes({
+                          isOpen: true,
+                          trade: {
+                            ...originalTrade,
+                            ticker: originalTrade.moeda,
+                            ativo: originalTrade.moeda,
+                            dataEntrada: originalTrade.data_hora,
+                            cotacaoCompra: originalTrade.preco_compra,
+                            compra: originalTrade.preco_compra,
+                            quantidade: originalTrade.quantidade,
+                            quantidadeRestante: qty,
+                            direcao: isShort ? 'SHORT' : 'LONG',
+                            stopLoss: originalTrade.stop_loss || 0,
+                            targets: [
+                              originalTrade.alvo_1,
+                              originalTrade.alvo_2,
+                              originalTrade.alvo_3,
+                              originalTrade.alvo_4,
+                              originalTrade.alvo_5,
+                              originalTrade.alvo_6,
+                            ],
+                            alavancagem: mult,
+                            pnl: pnlVal,
+                            status:
+                              originalTrade.status === 'Aberto'
+                                ? 'ABERTO'
+                                : originalTrade.status === 'Fechado_Gain'
+                                  ? 'WIN'
+                                  : 'LOSS',
+                            originalTrade,
+                          },
+                          abaAtiva: parseTradeEntryHistory(originalTrade.notas).length > 1 ? 'EXECUCAO' : 'RESUMO',
+                        })}
+                        className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        title="Detalhes / Execução"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => onEditTrade(originalTrade)}
@@ -1534,7 +1563,7 @@ export default function TradeDeskView({
                           });
                           onDeleteTrade(originalTrade.id);
                         }}
-                        className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                        className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--accent-destructive)] cursor-pointer"
                         title="Excluir"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1563,10 +1592,10 @@ export default function TradeDeskView({
                     checked={allPageSelected}
                     onChange={toggleAllPageTrades}
                     aria-label="Selecionar todas as operações da página"
-                    className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-blue-600 cursor-pointer align-middle"
+                    className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] cursor-pointer align-middle"
                   />
                 </th>
-                {renderSortHeader('Data', 'data', 'px-2.5')}
+                {renderSortHeader('Data / Hora', 'data', 'px-2.5')}
                 {renderSortHeader('Local', 'local', 'px-2')}
                 {renderSortHeader('Ativo', 'ativo', 'px-2')}
                 {renderSortHeader('Tipo', 'tipo', 'px-1.5')}
@@ -1611,7 +1640,7 @@ export default function TradeDeskView({
                       cotacaoCompra: originalTrade.preco_compra,
                       compra: originalTrade.preco_compra,
                       quantidade: originalTrade.quantidade,
-                      date: formatDateDDMMAA(originalTrade.data_hora),
+                      date: formatDateTimeDDMMAAHHMM(originalTrade.data_hora),
                       institution: originalTrade.exchange,
                       instituicao: originalTrade.exchange,
                       buyPrice: originalTrade.preco_compra,
@@ -1656,7 +1685,7 @@ export default function TradeDeskView({
                     return (
                       <tr 
                         key={`${originalTrade.id || 'trade'}-${index}`} 
-                        className={`transition-colors hover:bg-[var(--bg-surface-subtle)]/70 ${isTradeSelected ? 'bg-blue-500/5' : ''}`}
+                        className={`transition-colors hover:bg-[var(--bg-surface-subtle)]/70 ${isTradeSelected ? 'bg-[var(--accent-info-soft)]' : ''}`}
                       >
                         {/* SELEÇÃO */}
                         <td className="py-2.5 px-2 text-center whitespace-nowrap">
@@ -1665,7 +1694,7 @@ export default function TradeDeskView({
                             checked={isTradeSelected}
                             onChange={() => toggleTradeSelect(originalTrade.id)}
                             aria-label={`Selecionar ${originalTrade.moeda}`}
-                            className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-blue-600 cursor-pointer align-middle"
+                            className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] cursor-pointer align-middle"
                           />
                         </td>
 
@@ -1716,8 +1745,8 @@ export default function TradeDeskView({
                           <span
                             className={`inline-flex items-center justify-center h-[18px] px-1.5 rounded text-[10px] leading-none font-mono tabular-nums tracking-wider border ${
                               isShort
-                                ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
-                                : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                                ? 'bg-[var(--color-short-soft)] text-[var(--color-short)] border-[var(--color-short)]/30'
+                                : 'bg-[var(--color-long-soft)] text-[var(--color-long)] border-[var(--color-long)]/30'
                             }`}
                             title={`${trade.direcao} · Alavancagem ${mult}x`}
                           >
@@ -1737,7 +1766,7 @@ export default function TradeDeskView({
                                 <span className="text-[var(--text-main)] tabular-nums text-xs sm:text-sm font-normal">
                                   ${trade.compra?.toFixed(4)}
                                   {entryCount > 1 && (
-                                    <span className="ml-1 text-[10px] text-blue-500 font-normal">
+                                    <span className="ml-1 text-[10px] text-[var(--accent-info)] font-normal">
                                       ({entryCount})
                                     </span>
                                   )}
@@ -1773,11 +1802,11 @@ export default function TradeDeskView({
 
                             return (
                               <div className="flex flex-col items-end">
-                                <span className={`font-normal tabular-nums tracking-tight ${isGain ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                <span className={`font-normal tabular-nums tracking-tight ${isGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}>
                                   {isGain ? '+' : '-'}$ {Math.abs(valorPnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
                                 {margemUsd > 0 && (
-                                  <span className={`text-[10px] tabular-nums ${isGain ? 'text-emerald-500/80' : 'text-rose-500/80'}`}>
+                                  <span className={`text-[10px] tabular-nums ${isGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}>
                                     {roiMargin >= 0 ? '+' : ''}{roiMargin.toFixed(1)}%
                                   </span>
                                 )}
@@ -1804,7 +1833,7 @@ export default function TradeDeskView({
                                 <div className="flex items-center justify-between gap-2 text-[10px] leading-none tabular-nums whitespace-nowrap">
                                   {hasStop ? (
                                     <span
-                                      className={`font-normal ${isStopGain ? 'text-emerald-400' : 'text-rose-400'}`}
+                                      className={`font-normal ${isStopGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}
                                       title={`Stop Loss: $${formatPreciso(trade.stopLoss)}`}
                                     >
                                       ${trade.stopLoss.toFixed(4)}
@@ -1815,7 +1844,7 @@ export default function TradeDeskView({
 
                                   {ultimoAlvoValido ? (
                                     <span
-                                      className="text-right font-normal text-emerald-500"
+                                      className="text-right font-normal text-[var(--color-long)]"
                                       title={`Alvo ${indexAlvo + 1}: $${formatPreciso(ultimoAlvoValido)}${totalAlvosConfigurados > 1 ? ` (${totalAlvosConfigurados} alvos)` : ''}`}
                                     >
                                       ${formatSmart(ultimoAlvoValido)}
@@ -1850,7 +1879,7 @@ export default function TradeDeskView({
                               <>
                                 <button 
                                   onClick={() => openExitModalForTrade(originalTrade)}
-                                  className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-normal rounded border border-zinc-600 transition-colors cursor-pointer"
+                                  className="px-2 py-1 bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-main)] text-[11px] font-normal rounded border border-[var(--border-color)] transition-colors cursor-pointer"
                                 >
                                   Saída
                                 </button>
@@ -1861,7 +1890,7 @@ export default function TradeDeskView({
                                     trade: { ...trade, originalTrade },
                                     abaAtiva: parseTradeEntryHistory(originalTrade.notas).length > 1 ? 'EXECUCAO' : 'RESUMO',
                                   })}
-                                  className="text-zinc-400 hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                                   title="Detalhes e Histórico de Entradas"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
@@ -1874,14 +1903,14 @@ export default function TradeDeskView({
                                   trade: { ...trade, originalTrade }, 
                                   abaAtiva: 'RESUMO' 
                                 })}
-                                className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-normal rounded border border-zinc-600 transition-colors cursor-pointer"
+                                className="px-2 py-1 bg-[var(--bg-surface-subtle)] hover:bg-[var(--border-color)] text-[var(--text-main)] text-[11px] font-normal rounded border border-[var(--border-color)] transition-colors cursor-pointer"
                               >
                                 Detalhes
                               </button>
                             )}
                             <button 
                               onClick={() => onEditTrade(originalTrade)}
-                              className="text-zinc-400 hover:text-cyan-400 transition-colors cursor-pointer" 
+                              className="text-[var(--text-muted)] hover:text-[var(--accent-info)] transition-colors cursor-pointer" 
                               title="Editar"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -1895,7 +1924,7 @@ export default function TradeDeskView({
                                 });
                                 onDeleteTrade(originalTrade.id);
                               }}
-                              className="text-zinc-500 hover:text-red-500 transition-colors cursor-pointer" 
+                              className="text-[var(--text-subtle)] hover:text-[var(--accent-destructive)] transition-colors cursor-pointer" 
                               title="Excluir"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1907,9 +1936,9 @@ export default function TradeDeskView({
                   })
                 ) : (
                   <tr>
-                    <td colSpan={10} className="text-center py-12 text-zinc-500">
+                    <td colSpan={10} className="text-center py-12 text-[var(--text-subtle)]">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <TrendingUp className="w-7 h-7 text-zinc-600 opacity-60" />
+                        <TrendingUp className="w-7 h-7 text-[var(--text-subtle)] opacity-60" />
                         <span className="font-normal text-xs text-[var(--text-main)]">Nenhuma operação cadastrada</span>
                         <span className="text-[11px] text-[var(--text-muted)] font-normal">Clique em "+ Novo Trade" acima ou importe sua planilha CSV para começar.</span>
                       </div>
@@ -1966,7 +1995,7 @@ export default function TradeDeskView({
                 onClick={() => handleSelectAtivo(isSelected ? null : ativo)}
                 className={`h-8 flex items-center gap-1.5 px-2.5 rounded-md border text-xs font-normal transition-all cursor-pointer ${
                   isSelected 
-                    ? 'bg-violet-600/15 border-violet-500/50 text-[var(--text-main)] ring-1 ring-violet-500/30' 
+                    ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/50 text-[var(--text-main)] ring-1 ring-[var(--accent-info)]/30' 
                     : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -2027,12 +2056,12 @@ export default function TradeDeskView({
                   : 0;
                 
                 return (
-                  <div className={`${isStopGain ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'} border p-4 rounded-xl flex flex-col items-center justify-center text-center transition-colors`}>
-                    <span className={`${isStopGain ? 'text-emerald-500' : 'text-rose-500'} text-[11px] font-normal uppercase tracking-wider mb-1`}>
+                  <div className={`${isStopGain ? 'bg-[var(--color-long-soft)] border-[var(--color-long)]/30' : 'bg-[var(--color-short-soft)] border-[var(--color-short)]/30'} border p-4 rounded-xl flex flex-col items-center justify-center text-center transition-colors`}>
+                    <span className={`${isStopGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'} text-[11px] font-normal uppercase tracking-wider mb-1`}>
                       Pior Cenário ({isStopGain ? 'Gain' : 'Stop'})
                     </span>
                     <span className="text-[var(--text-main)] font-mono text-lg mb-1.5 font-normal tabular-nums">${trade.stopLoss?.toFixed(4) || '0.0000'}</span>
-                    <div className={`${isStopGain ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'} px-2.5 py-0.5 rounded font-mono text-xs font-normal tabular-nums`}>
+                    <div className={`${isStopGain ? 'bg-[var(--color-long-soft)] text-[var(--color-long)]' : 'bg-[var(--color-short-soft)] text-[var(--color-short)]'} px-2.5 py-0.5 rounded font-mono text-xs font-normal tabular-nums`}>
                       {stopPnl >= 0 ? '+' : '-'}$ {Math.abs(stopPnl).toFixed(2)}
                     </div>
                   </div>
@@ -2051,10 +2080,10 @@ export default function TradeDeskView({
               </div>
 
               {/* Melhor Cenário (Alvo Final) */}
-              <div className="bg-emerald-500/10 border-emerald-500/30 border p-4 rounded-xl flex flex-col items-center justify-center text-center">
-                <span className="text-emerald-500 text-[11px] font-normal uppercase tracking-wider mb-1">Melhor Cenário (Alvo)</span>
+              <div className="bg-[var(--color-long-soft)] border-[var(--color-long)]/30 border p-4 rounded-xl flex flex-col items-center justify-center text-center">
+                <span className="text-[var(--color-long)] text-[11px] font-normal uppercase tracking-wider mb-1">Melhor Cenário (Alvo)</span>
                 <span className="text-[var(--text-main)] font-mono text-lg mb-1.5 font-normal tabular-nums">${alvoFinal.toFixed(4)}</span>
-                <div className="bg-emerald-500/15 px-2.5 py-0.5 rounded text-emerald-500 font-mono text-xs font-normal tabular-nums">
+                <div className="bg-[var(--color-long-soft)] px-2.5 py-0.5 rounded text-[var(--color-long)] font-mono text-xs font-normal tabular-nums">
                   {trade.direcao === 'LONG' 
                     ? `+$ ${Math.abs((alvoFinal - trade.compra) * trade.quantidade * trade.alavancagem).toFixed(2)}` 
                     : `+$ ${Math.abs((trade.compra - alvoFinal) * trade.quantidade * trade.alavancagem).toFixed(2)}`}
@@ -2086,7 +2115,7 @@ export default function TradeDeskView({
                       onClick={() => setFiltroGrafico(ativo)}
                       className={`h-7 px-2.5 text-xs font-normal rounded transition-colors cursor-pointer ${
                         filtroGrafico === ativo 
-                          ? 'bg-violet-600 text-white shadow-xs' 
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] shadow-xs' 
                           : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -2101,13 +2130,13 @@ export default function TradeDeskView({
                 <div className="flex gap-4">
                   <div className="flex flex-col items-end">
                     <span className="text-[10px] text-[var(--text-subtle)] font-normal">Melhor Trade</span>
-                    <span className="text-xs font-mono text-emerald-500 font-normal">
+                    <span className="text-xs font-mono text-[var(--color-long)] font-normal">
                       +{melhorTrade.pnl_realizado.toFixed(2)} <span className="text-[var(--text-muted)]">({melhorTrade.moeda})</span>
                     </span>
                   </div>
                   <div className="flex flex-col items-end border-l border-[var(--border-color)] pl-4">
                     <span className="text-[10px] text-[var(--text-subtle)] font-normal">Pior Trade</span>
-                    <span className="text-xs font-mono text-rose-500 font-normal">
+                    <span className="text-xs font-mono text-[var(--color-short)] font-normal">
                       {piorTrade.pnl_realizado.toFixed(2)} <span className="text-[var(--text-muted)]">({piorTrade.moeda})</span>
                     </span>
                   </div>
@@ -2121,22 +2150,22 @@ export default function TradeDeskView({
                 <AreaChart data={dadosGrafico} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} stopOpacity={0}/>
+                      <stop offset="5%" stopColor={theme === 'dark' ? (filtroGrafico === 'TODOS' ? '#F2F4F7' : '#7BB2FF') : (filtroGrafico === 'TODOS' ? '#0E1116' : '#1D4ED8')} stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor={theme === 'dark' ? (filtroGrafico === 'TODOS' ? '#F2F4F7' : '#7BB2FF') : (filtroGrafico === 'TODOS' ? '#0E1116' : '#1D4ED8')} stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#f1f5f9'} vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#262C34' : '#D6D9DE'} vertical={false} />
                   <XAxis dataKey="nome" hide />
                   <YAxis domain={['auto', 'auto']} hide />
                   <Tooltip
                     contentStyle={{ 
-                      backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff', 
-                      borderColor: theme === 'dark' ? '#27272a' : '#e2e8f0', 
+                      backgroundColor: theme === 'dark' ? '#0F1216' : '#FFFFFF', 
+                      borderColor: theme === 'dark' ? '#262C34' : '#D6D9DE', 
                       borderRadius: '8px',
-                      color: theme === 'dark' ? '#f9fafb' : '#0f172a'
+                      color: theme === 'dark' ? '#F2F4F7' : '#0E1116'
                     }}
-                    itemStyle={{ color: filtroGrafico === 'TODOS' ? '#a78bfa' : '#60a5fa', fontWeight: 'bold', fontFamily: 'monospace' }}
-                    labelStyle={{ color: theme === 'dark' ? '#a1a1aa' : '#64748b', fontSize: '12px', marginBottom: '4px' }}
+                    itemStyle={{ color: theme === 'dark' ? (filtroGrafico === 'TODOS' ? '#F2F4F7' : '#7BB2FF') : (filtroGrafico === 'TODOS' ? '#0E1116' : '#1D4ED8'), fontWeight: 'bold', fontFamily: 'monospace' }}
+                    labelStyle={{ color: theme === 'dark' ? '#99A2AE' : '#5B6472', fontSize: '12px', marginBottom: '4px' }}
                     formatter={(value) => [
                       `$ ${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 
                       filtroGrafico === 'TODOS' ? 'Saldo' : 'Lucro Acumulado'
@@ -2153,7 +2182,7 @@ export default function TradeDeskView({
                   <Area 
                     type="monotone" 
                     dataKey="equity" 
-                    stroke={filtroGrafico === 'TODOS' ? '#8b5cf6' : '#3b82f6'} 
+                    stroke={theme === 'dark' ? (filtroGrafico === 'TODOS' ? '#F2F4F7' : '#7BB2FF') : (filtroGrafico === 'TODOS' ? '#0E1116' : '#1D4ED8')} 
                     strokeWidth={2.5} 
                     fillOpacity={1} 
                     fill="url(#colorEquity)" 
@@ -2326,10 +2355,10 @@ export default function TradeDeskView({
                           }));
                           onEditTrade(orig);
                         }}
-                        className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-blue-500/50 text-xs text-[var(--text-main)] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:border-[var(--accent-info)]/50 text-xs text-[var(--text-main)] transition-colors cursor-pointer"
                         title="Abrir formulário completo para editar entrada, alvos, stop loss, alavancagem ou taxas"
                       >
-                        <Pencil className="w-3 h-3 text-blue-500 shrink-0" />
+                        <Pencil className="w-3 h-3 text-[var(--accent-info)] shrink-0" />
                         <span className="hidden sm:inline">Editar Dados</span>
                         <span className="sm:hidden">Editar</span>
                       </button>
@@ -2352,9 +2381,9 @@ export default function TradeDeskView({
 
                 {/* Guided Queue Banner */}
                 {modalEncerramento.fromQueue && (
-                  <div className="mb-3 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+                  <div className="mb-3 p-2.5 rounded-xl bg-[var(--accent-warn-soft)] border border-[var(--accent-warn)]/30 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-amber-500">
+                      <span className="text-[11px] font-medium text-[var(--accent-warn)]">
                         {pendingExitQueue.length > 1
                           ? `Fila de Alertas • ${pendingExitQueue.length} pendentes`
                           : 'Alerta de Execução'}
@@ -2374,7 +2403,7 @@ export default function TradeDeskView({
                               }));
                               onAdvanceExitQueue?.();
                             }}
-                            className="px-2 py-0.5 rounded border border-amber-500/40 text-[10px] text-amber-500 hover:bg-amber-500/15 transition-colors cursor-pointer"
+                            className="px-2 py-0.5 rounded border border-[var(--accent-warn)]/40 text-[10px] text-[var(--accent-warn)] hover:bg-[var(--accent-warn-soft)] transition-colors cursor-pointer"
                           >
                             Pular p/ próximo
                           </button>
@@ -2406,7 +2435,7 @@ export default function TradeDeskView({
                     onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'SAIDA' }))}
                     className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       modalEncerramento.activeTab === 'SAIDA'
-                        ? 'border-blue-500 text-blue-500'
+                        ? 'border-[var(--accent-primary-fg)] text-[var(--text-main)]'
                         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -2418,18 +2447,18 @@ export default function TradeDeskView({
                     onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'DIARIO' }))}
                     className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                       modalEncerramento.activeTab === 'DIARIO'
-                        ? 'border-emerald-500 text-emerald-500'
+                        ? 'border-[var(--accent-info)] text-[var(--accent-info)]'
                         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     <span>Diário do Trade</span>
                     {diaryState.notaTrade > 0 ? (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 font-mono">
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--accent-warn-soft)] text-[var(--accent-warn)] font-mono">
                         {diaryState.notaTrade}★
                       </span>
                     ) : hasDiaryContent ? (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-info)]" />
                     ) : null}
                   </button>
                 </div>
@@ -2470,7 +2499,7 @@ export default function TradeDeskView({
                       </div>
                       <div className="shrink-0">
                         <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Direção</p>
-                        <p className={`text-sm font-normal ${modalTrade.direcao === 'SHORT' ? 'text-rose-500' : 'text-emerald-500'}`}>
+                        <p className={`text-sm font-normal ${modalTrade.direcao === 'SHORT' ? 'text-[var(--color-short)]' : 'text-[var(--color-long)]'}`}>
                           {modalTrade.direcao}
                           {multModal > 1 ? ` ${multModal}x` : ''}
                         </p>
@@ -2504,7 +2533,7 @@ export default function TradeDeskView({
                         type="button"
                         className={`flex-1 h-7 text-xs font-normal rounded-md transition-colors cursor-pointer flex items-center justify-center ${
                           isParcialMode
-                            ? 'bg-violet-600 text-white shadow-xs'
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] shadow-xs'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                         }`}
                         onClick={() =>
@@ -2531,7 +2560,7 @@ export default function TradeDeskView({
                       <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-color)]">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-[11px] font-normal text-[var(--text-main)] flex items-center gap-1.5">
-                            <Target className="w-3.5 h-3.5 text-emerald-500" />
+                            <Target className="w-3.5 h-3.5 text-[var(--color-long)]" />
                             Alvos &amp; % Planejados
                           </span>
                           <span className="text-[10px] text-[var(--text-muted)]">
@@ -2571,8 +2600,8 @@ export default function TradeDeskView({
                                 }}
                                 className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
                                   isSelectedPrice
-                                    ? 'bg-emerald-500/15 border-emerald-500/50'
-                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)] hover:border-emerald-500/40'
+                                    ? 'bg-[var(--color-long-soft)] border-[var(--color-long)]/50'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-color)] hover:border-[var(--color-long)]/40'
                                 }`}
                                 title={
                                   expectedQty !== null
@@ -2584,7 +2613,7 @@ export default function TradeDeskView({
                                   <span className="text-[10px] text-[var(--text-muted)]">{item.label}</span>
                                   <span className={`text-[10px] px-1.5 py-0.5 rounded ${
                                     item.pct
-                                      ? 'bg-emerald-500/15 text-emerald-500'
+                                      ? 'bg-[var(--color-long-soft)] text-[var(--color-long)]'
                                       : 'bg-[var(--bg-surface-subtle)] text-[var(--text-subtle)]'
                                   }`}>
                                     {item.pct ? `${item.pct}%` : '—'}
@@ -2612,9 +2641,9 @@ export default function TradeDeskView({
 
                       return (
                         <div className="space-y-3">
-                          <div className="flex flex-col p-3 bg-violet-500/10 border border-violet-500/30 rounded-xl">
+                          <div className="flex flex-col p-3 bg-[var(--accent-info-soft)] border border-[var(--accent-info)]/30 rounded-xl">
                             <div className="flex justify-between items-end mb-1">
-                              <label className="text-xs text-violet-500 font-normal">
+                              <label className="text-xs text-[var(--accent-info)] font-normal">
                                 Quantidade a Realizar
                               </label>
                               <span className="text-[11px] text-[var(--text-subtle)] font-normal font-mono">
@@ -2625,7 +2654,7 @@ export default function TradeDeskView({
                               <input
                                 type="number"
                                 step="any"
-                                className="input-padrao border-violet-500/50 focus:border-violet-500 font-normal font-mono"
+                                className="input-padrao border-[var(--accent-info)]/50 focus:border-[var(--accent-info)] font-normal font-mono"
                                 value={modalEncerramento.quantidadeSaida}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value);
@@ -2671,7 +2700,7 @@ export default function TradeDeskView({
                                 <span className="text-[11px] font-medium text-[var(--text-main)]">
                                   Rebalanceamento do Restante
                                 </span>
-                                <span className="text-[10px] font-mono text-emerald-500">
+                                <span className="text-[10px] font-mono text-[var(--color-long)]">
                                   Entrada mantida: ${formatSmart(modalTrade.cotacaoCompra)}
                                 </span>
                               </div>
@@ -2701,7 +2730,7 @@ export default function TradeDeskView({
                                     onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'KEEP' }))}
                                     className={`h-8 px-2 rounded-md text-[11px] border transition-colors cursor-pointer truncate ${
                                       modalEncerramento.stopMode === 'KEEP'
-                                        ? 'bg-blue-600/15 border-blue-500/50 text-blue-500'
+                                        ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/50 text-[var(--accent-info)]'
                                         : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                                     }`}
                                   >
@@ -2712,7 +2741,7 @@ export default function TradeDeskView({
                                     onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'BREAKEVEN' }))}
                                     className={`h-8 px-2 rounded-md text-[11px] border transition-colors cursor-pointer truncate ${
                                       modalEncerramento.stopMode === 'BREAKEVEN'
-                                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-500'
+                                        ? 'bg-[var(--color-long-soft)] border-[var(--color-long)]/50 text-[var(--color-long)]'
                                         : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                                     }`}
                                   >
@@ -2723,7 +2752,7 @@ export default function TradeDeskView({
                                     onClick={() => setModalEncerramento((prev) => ({ ...prev, stopMode: 'CUSTOM' }))}
                                     className={`h-8 px-2 rounded-md text-[11px] border transition-colors cursor-pointer ${
                                       modalEncerramento.stopMode === 'CUSTOM'
-                                        ? 'bg-violet-500/15 border-violet-500/50 text-violet-400'
+                                        ? 'bg-[var(--accent-primary-soft)] border-[var(--border-hover)] text-[var(--text-main)]'
                                         : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                                     }`}
                                   >
@@ -2753,7 +2782,7 @@ export default function TradeDeskView({
                                       onChange={(e) =>
                                         setModalEncerramento((prev) => ({ ...prev, rebalanceTargets: e.target.checked }))
                                       }
-                                      className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-violet-600 cursor-pointer"
+                                      className="w-3.5 h-3.5 rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] cursor-pointer"
                                     />
                                     <span>Rebalancear % dos alvos restantes (somar 100%)</span>
                                   </label>
@@ -2765,7 +2794,7 @@ export default function TradeDeskView({
                                             key={idx}
                                             className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-color)] text-[var(--text-muted)]"
                                           >
-                                            Alvo {idx + 1}: <strong className="text-emerald-500">{pct}%</strong>
+                                            Alvo {idx + 1}: <strong className="text-[var(--color-long)]">{pct}%</strong>
                                           </span>
                                         ) : null
                                       )}
@@ -2785,11 +2814,10 @@ export default function TradeDeskView({
                         <label className="text-[11px] text-[var(--text-muted)] font-normal mb-1">
                           Data e Hora de Saída
                         </label>
-                        <input
-                          type="datetime-local"
-                          className="input-padrao font-normal"
+                        <DateTimeInput
+                          className="input-padrao font-mono tabular-nums font-normal pr-8"
                           value={modalEncerramento.dataSaida}
-                          onChange={(e) => setModalEncerramento({ ...modalEncerramento, dataSaida: e.target.value })}
+                          onChange={(val) => setModalEncerramento({ ...modalEncerramento, dataSaida: val })}
                         />
                       </div>
 
@@ -2809,42 +2837,120 @@ export default function TradeDeskView({
                       </div>
                     </div>
 
+                    {/* Taxa de Saída + Funding/Ajuste + PNL Corretora */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="flex flex-col">
+                        <label className="text-[11px] text-[var(--text-muted)] font-normal mb-1">
+                          Taxa de Saída ($)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          className="input-padrao font-mono font-normal"
+                          placeholder="Ex: 0.01884"
+                          value={modalEncerramento.taxaSaidaUsd}
+                          onChange={(e) => setModalEncerramento({ ...modalEncerramento, taxaSaidaUsd: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="flex flex-col">
+                        <label
+                          className="text-[11px] text-[var(--text-muted)] font-normal mb-1"
+                          title="Informe negativo se foi custo (ex: -0.05) ou positivo se recebeu funding (ex: 0.05)"
+                        >
+                          Funding / Ajuste ($)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          className="input-padrao font-mono font-normal"
+                          placeholder="- custo / + ganho"
+                          value={modalEncerramento.fundingAjusteUsd}
+                          onChange={(e) => setModalEncerramento({ ...modalEncerramento, fundingAjusteUsd: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="flex flex-col">
+                        <label
+                          className="text-[11px] text-[var(--text-muted)] font-normal mb-1"
+                          title="Opcional: preencha para cravar exatamente o PNL líquido exibido na corretora"
+                        >
+                          PNL Corretora ($)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          className="input-padrao font-mono font-normal"
+                          placeholder={
+                            hasValidExitPrice
+                              ? `Auto: ${calculatedNetPnlPreview >= 0 ? '+' : ''}${calculatedNetPnlPreview.toFixed(2)}`
+                              : 'Opcional'
+                          }
+                          value={modalEncerramento.pnlOverrideUsd}
+                          onChange={(e) => setModalEncerramento({ ...modalEncerramento, pnlOverrideUsd: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
                     {/* Preview de Resultado (PNL) */}
-                    <div className={`p-3.5 rounded-xl border flex flex-col items-center justify-center transition-colors ${
+                    <div className={`p-3 rounded-xl border flex flex-col items-center justify-center transition-colors ${
                       !modalEncerramento.cotacaoSaida
                         ? 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)]'
                         : isWin
-                        ? 'bg-emerald-500/10 border-emerald-500/30'
-                        : 'bg-rose-500/10 border-rose-500/30'
+                        ? 'bg-[var(--color-long-soft)] border-[var(--color-long)]/30'
+                        : 'bg-[var(--color-short-soft)] border-[var(--color-short)]/30'
                     }`}>
                       <span className="text-xs text-[var(--text-muted)] font-normal mb-0.5">
-                        Resultado Estimado
+                        {overridePnlVal !== null ? 'Resultado Final (PNL Corretora)' : 'Resultado Estimado'}
                       </span>
                       <span className={`text-2xl font-mono font-normal ${
                         !modalEncerramento.cotacaoSaida
                           ? 'text-[var(--text-subtle)]'
                           : isWin
-                          ? 'text-emerald-500'
-                          : 'text-rose-500'
+                          ? 'text-[var(--color-long)]'
+                          : 'text-[var(--color-short)]'
                       }`}>
                         {pnlPreview > 0 ? '+' : pnlPreview < 0 ? '-' : ''}$ {Math.abs(pnlPreview).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
+                      {hasValidExitPrice && (
+                        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-[10px] font-mono text-[var(--text-muted)] tabular-nums">
+                          <span>
+                            Bruto: {grossPnlPreview >= 0 ? '+' : '-'}${Math.abs(grossPnlPreview).toFixed(4)}
+                          </span>
+                          {taxaEntradaProporcionalPreview > 0 && (
+                            <span>· Taxa Ent.: -${taxaEntradaProporcionalPreview.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}</span>
+                          )}
+                          {taxaSaidaPreview > 0 && (
+                            <span>· Taxa Saída: -${taxaSaidaPreview.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}</span>
+                          )}
+                          {fundingAjustePreview !== 0 && (
+                            <span>
+                              · Funding: {fundingAjustePreview >= 0 ? '+' : '-'}${Math.abs(fundingAjustePreview).toFixed(4)}
+                            </span>
+                          )}
+                          {overridePnlVal !== null && (
+                            <span className="text-[var(--accent-info)]">
+                              · Ajuste manual: {overridePnlVal - calculatedNetPnlPreview >= 0 ? '+' : '-'}${Math.abs(overridePnlVal - calculatedNetPnlPreview).toFixed(4)}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Resumo compacto do Diário clicável (Mobile-friendly) */}
                     <button
                       type="button"
                       onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'DIARIO' }))}
-                      className="w-full text-left p-3 rounded-xl bg-[var(--bg-surface-subtle)] hover:border-emerald-500/40 border border-[var(--border-color)] transition-colors cursor-pointer flex items-center justify-between gap-3"
+                      className="w-full text-left p-3 rounded-xl bg-[var(--bg-surface-subtle)] hover:border-[var(--accent-info)]/40 border border-[var(--border-color)] transition-colors cursor-pointer flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-medium text-[var(--text-main)] flex items-center gap-1.5">
-                            <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+                            <BookOpen className="w-3.5 h-3.5 text-[var(--accent-info)]" />
                             Diário do Trade
                           </span>
                           {diaryState.notaTrade > 0 && (
-                            <span className="text-[11px] text-amber-500 font-mono">
+                            <span className="text-[11px] text-[var(--accent-warn)] font-mono">
                               {'★'.repeat(diaryState.notaTrade)}
                             </span>
                           )}
@@ -2862,7 +2968,7 @@ export default function TradeDeskView({
                               : 'Toque para revisar ou registrar aprendizados antes de sair'}
                         </p>
                       </div>
-                      <span className="text-[11px] text-emerald-500 shrink-0 whitespace-nowrap">
+                      <span className="text-[11px] text-[var(--accent-info)] shrink-0 whitespace-nowrap">
                         Abrir →
                       </span>
                     </button>
@@ -2884,7 +2990,7 @@ export default function TradeDeskView({
                           <select
                             value={diaryState.gatilhoEntrada}
                             onChange={(e) => updateDiaryField('gatilhoEntrada', e.target.value)}
-                            className="w-full h-8 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500"
+                            className="w-full h-8 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                           >
                             <option value="">Selecionar gatilho...</option>
                             <option value="SALA_DE_SINAIS">Sala de Sinais</option>
@@ -2923,7 +3029,7 @@ export default function TradeDeskView({
                                 }
                                 className={`h-8 rounded-md text-[11px] border transition-colors cursor-pointer ${
                                   diaryState.intencaoTrade === opt.id
-                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    ? 'bg-[var(--accent-info)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-info)]'
                                     : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                                 }`}
                               >
@@ -2943,7 +3049,7 @@ export default function TradeDeskView({
                           placeholder="Contexto de mercado na entrada..."
                           value={diaryState.analiseContexto}
                           onChange={(e) => updateDiaryField('analiseContexto', e.target.value)}
-                          className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 resize-none"
+                          className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary-fg)] resize-none"
                         />
                       </div>
                     </div>
@@ -2968,10 +3074,10 @@ export default function TradeDeskView({
                                 className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
                                   diaryState.acertouSetup === opt
                                     ? opt === 'SIM'
-                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      ? 'bg-[var(--accent-info)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-info)]'
                                       : opt === 'NÃO'
-                                        ? 'bg-rose-600 text-white border-rose-600'
-                                        : 'bg-amber-600 text-white border-amber-600'
+                                        ? 'bg-[var(--accent-destructive)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-destructive)]'
+                                        : 'bg-[var(--accent-warn)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-warn)]'
                                     : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                                 }`}
                               >
@@ -2994,10 +3100,10 @@ export default function TradeDeskView({
                                 className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
                                   diaryState.seguiuPlano === opt
                                     ? opt === 'SIM'
-                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      ? 'bg-[var(--accent-info)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-info)]'
                                       : opt === 'NÃO'
-                                        ? 'bg-rose-600 text-white border-rose-600'
-                                        : 'bg-amber-600 text-white border-amber-600'
+                                        ? 'bg-[var(--accent-destructive)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-destructive)]'
+                                        : 'bg-[var(--accent-warn)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-warn)]'
                                     : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                                 }`}
                               >
@@ -3020,7 +3126,7 @@ export default function TradeDeskView({
                               }
                               className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
                                 diaryState.erroOperacional === true
-                                  ? 'bg-rose-600 text-white border-rose-600'
+                                  ? 'bg-[var(--accent-destructive)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-destructive)]'
                                   : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                               }`}
                             >
@@ -3036,7 +3142,7 @@ export default function TradeDeskView({
                               }
                               className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
                                 diaryState.erroOperacional === false
-                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  ? 'bg-[var(--accent-info)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-info)]'
                                   : 'bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-muted)]'
                               }`}
                             >
@@ -3050,9 +3156,9 @@ export default function TradeDeskView({
                         <span className="text-[10px] text-[var(--text-muted)] block mb-1.5">Disciplina</span>
                         <div className="grid grid-cols-3 gap-1.5">
                           {[
-                            { code: 'SEGUIU' as const, label: 'Seguiu plano', active: 'bg-emerald-600 text-white border-emerald-600' },
-                            { code: 'DESVIOU' as const, label: 'Desviou', active: 'bg-amber-600 text-white border-amber-600' },
-                            { code: 'IGNOROU' as const, label: 'Ignorou', active: 'bg-rose-600 text-white border-rose-600' },
+                            { code: 'SEGUIU' as const, label: 'Seguiu plano', active: 'bg-[var(--accent-info)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-info)]' },
+                            { code: 'DESVIOU' as const, label: 'Desviou', active: 'bg-[var(--accent-warn)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-warn)]' },
+                            { code: 'IGNOROU' as const, label: 'Ignorou', active: 'bg-[var(--accent-destructive)] text-[#FFFFFF] dark:text-[#05070A] border-[var(--accent-destructive)]' },
                           ].map((d) => (
                             <button
                               key={d.code}
@@ -3083,7 +3189,7 @@ export default function TradeDeskView({
                           <label className="text-[10px] text-[var(--text-muted)] block mb-1">
                             Nota Geral
                           </label>
-                          <div className="flex gap-1.5 text-lg text-amber-500">
+                          <div className="flex gap-1.5 text-lg text-[var(--accent-warn)]">
                             {[1, 2, 3, 4, 5].map((n) => (
                               <button
                                 key={n}
@@ -3127,7 +3233,7 @@ export default function TradeDeskView({
                                 }
                                 className={`p-1.5 rounded-lg border text-xs cursor-pointer transition-all ${
                                   diaryState.emocaoTrade === item.code
-                                    ? 'bg-emerald-500/20 border-emerald-500'
+                                    ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]'
                                     : 'bg-[var(--bg-surface)] border-[var(--border-color)]'
                                 }`}
                               >
@@ -3147,7 +3253,7 @@ export default function TradeDeskView({
                           placeholder="O que funcionou ou o que ajustar na próxima operação?"
                           value={diaryState.licaoAprendida}
                           onChange={(e) => updateDiaryField('licaoAprendida', e.target.value)}
-                          className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 resize-none"
+                          className="w-full bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary-fg)] resize-none"
                         />
                       </div>
 
@@ -3155,14 +3261,14 @@ export default function TradeDeskView({
                         <button
                           type="button"
                           onClick={handleSaveDiaryOnly}
-                          className="h-8 px-3 rounded-md border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 text-xs transition-colors cursor-pointer"
+                          className="h-8 px-3 rounded-md border border-[var(--accent-info)]/40 bg-[var(--accent-info-soft)] hover:opacity-90 text-[var(--accent-info)] text-xs transition-colors cursor-pointer"
                         >
                           Salvar só o Diário
                         </button>
                         <button
                           type="button"
                           onClick={() => setModalEncerramento((prev) => ({ ...prev, activeTab: 'SAIDA' }))}
-                          className="text-xs text-blue-500 hover:underline cursor-pointer"
+                          className="text-xs text-[var(--accent-info)] hover:underline cursor-pointer"
                         >
                           Voltar para Saída →
                         </button>
@@ -3177,17 +3283,17 @@ export default function TradeDeskView({
                 {modalEncerramento.activeTab === 'DIARIO' && hasValidExitPrice && (
                   <div className="text-left shrink-0">
                     <span className="text-[10px] text-[var(--text-muted)] block leading-none">PNL Est.</span>
-                    <span className={`text-xs font-mono tabular-nums ${isWin ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    <span className={`text-xs font-mono tabular-nums ${isWin ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}>
                       {pnlPreview >= 0 ? '+' : '-'}${Math.abs(pnlPreview).toFixed(2)}
                     </span>
                   </div>
                 )}
                 <button
                   type="button"
-                  className={`flex-1 h-8 text-white text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  className={`flex-1 h-8  text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     !canSubmit
-                      ? 'bg-zinc-700 cursor-not-allowed opacity-50'
-                      : 'bg-blue-600 hover:bg-blue-500'
+                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border border-[var(--border-color)] cursor-not-allowed opacity-60'
+                      : 'bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)]'
                   }`}
                   disabled={!canSubmit}
                   onClick={() => {
@@ -3200,6 +3306,9 @@ export default function TradeDeskView({
                       exitPrice: exitPriceNum,
                       exitDate: modalEncerramento.dataSaida || getLocalDateTimeInputValue(),
                       exitQty: exitQtyNum,
+                      exitFeeUsd: taxaSaidaPreview,
+                      fundingAdjustmentUsd: fundingAjustePreview,
+                      overrideNetPnlUsd: overridePnlVal,
                       newStopLoss: isTruePartialPreview ? resolvedNewStopLoss : undefined,
                       rebalanceRemainingTargets: modalEncerramento.rebalanceTargets,
                       hitTargetIndex: modalEncerramento.hitTargetIndex,
@@ -3227,6 +3336,9 @@ export default function TradeDeskView({
                       dataSaida: '',
                       tipoSaida: 'TOTAL',
                       quantidadeSaida: '',
+                      taxaSaidaUsd: '',
+                      fundingAjusteUsd: '',
+                      pnlOverrideUsd: '',
                       hitTargetIndex: null,
                       stopMode: 'KEEP',
                       customStopLoss: '',
@@ -3286,19 +3398,19 @@ export default function TradeDeskView({
                   <div className="flex items-center gap-3 mb-1">
                     <span className={`px-2 py-0.5 text-xs font-normal rounded-md ${
                       tradeParaExibir.status === 'WIN' 
-                        ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' 
+                        ? 'bg-[var(--color-long-soft)] text-[var(--color-long)] border border-[var(--color-long)]/30' 
                         : tradeParaExibir.status === 'ABERTO'
-                        ? 'bg-blue-500/15 text-blue-500 border border-blue-500/30'
-                        : 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+                        ? 'bg-[var(--accent-info-soft)] text-[var(--accent-info)] border border-[var(--accent-info)]/30'
+                        : 'bg-[var(--color-short-soft)] text-[var(--color-short)] border border-[var(--color-short)]/30'
                     }`}>
                       {tradeParaExibir.status}
                     </span>
                     <h2 className="text-xl font-normal text-[var(--text-main)]">{tradeParaExibir.ativo}</h2>
-                    <span className={`text-sm font-normal ${tradeParaExibir.direcao === 'LONG' ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    <span className={`text-sm font-normal ${tradeParaExibir.direcao === 'LONG' ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}>
                       {tradeParaExibir.direcao}
                     </span>
                     {getTradeLeverage(tradeParaExibir) > 1 && (
-                      <span className="px-2 py-0.5 text-xs font-mono rounded bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      <span className="px-2 py-0.5 text-xs font-mono rounded bg-[var(--accent-warn-soft)] text-[var(--accent-warn)] border border-[var(--accent-warn)]/30">
                         {getTradeLeverage(tradeParaExibir)}x
                       </span>
                     )}
@@ -3323,7 +3435,7 @@ export default function TradeDeskView({
                     onClick={() => setModalDetalhes({ ...modalDetalhes, abaAtiva: aba.id as 'RESUMO' | 'DIARIO' | 'EXECUCAO' })}
                     className={`pb-2.5 text-xs sm:text-sm font-normal transition-colors border-b-2 cursor-pointer ${
                       modalDetalhes.abaAtiva === aba.id 
-                        ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400' 
+                        ? 'border-[var(--accent-primary-fg)] text-[var(--text-main)]' 
                         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -3336,13 +3448,21 @@ export default function TradeDeskView({
               <div className="p-4 sm:p-5 overflow-y-auto flex-1 text-[var(--text-main)] font-normal">
                 
                 {/* ABA: RESUMO */}
-                {modalDetalhes.abaAtiva === 'RESUMO' && (
-                  <div className="space-y-6">
+                {modalDetalhes.abaAtiva === 'RESUMO' && (() => {
+                  const origSummary = tradeParaExibir.originalTrade;
+                  const exitsSummary = parseTradeExitHistory(origSummary?.notas);
+                  const totalFeesSummary = Number(origSummary?.taxa_corretora_usd ?? tradeParaExibir.taxa_corretora_usd ?? 0);
+                  const totalExitFeesSummary = exitsSummary.reduce((acc, ex) => acc + (Number(ex.taxa_saida_usd) || 0), 0);
+                  const entryFeesSummary = Math.max(0, totalFeesSummary - totalExitFeesSummary);
+                  const totalFundingSummary = exitsSummary.reduce((acc, ex) => acc + (Number(ex.funding_ajuste_usd) || 0), 0);
+
+                  return (
+                  <div className="space-y-4">
                     {/* PNL e Tempo */}
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="bg-[var(--bg-surface-subtle)] p-4 rounded-xl border border-[var(--border-color)]">
                         <p className="text-xs text-[var(--text-muted)] font-normal mb-1">Resultado (PNL)</p>
-                        <p className={`text-2xl font-mono font-normal ${(tradeParaExibir.pnl || 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        <p className={`text-2xl font-mono font-normal ${(tradeParaExibir.pnl || 0) >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}`}>
                           {(tradeParaExibir.pnl || 0) > 0 ? '+' : (tradeParaExibir.pnl || 0) < 0 ? '-' : ''}$ {Math.abs(tradeParaExibir.pnl || 0).toFixed(2)}
                         </p>
                       </div>
@@ -3354,14 +3474,38 @@ export default function TradeDeskView({
                             <span className="text-[var(--text-main)] font-normal">{tradeParaExibir.intencaoTrade}</span>
                           </div>
                           <div className="flex justify-between text-xs">
-                            <span className="text-zinc-400">Realidade:</span>
-                            <span className="text-violet-400 font-normal">{tradeParaExibir.classificacaoTempo}</span>
+                            <span className="text-[var(--text-muted)]">Realidade:</span>
+                            <span className="text-[var(--accent-info)] font-normal">{tradeParaExibir.classificacaoTempo}</span>
                           </div>
                         </div>
                       </div>
                     </div>
+
+                    {(totalFeesSummary > 0 || totalFundingSummary !== 0) && (
+                      <div className="bg-[var(--bg-surface-subtle)] p-3.5 rounded-xl border border-[var(--border-color)] grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
+                        <div>
+                          <span className="text-[10px] text-[var(--text-muted)] uppercase block">Taxas Totais</span>
+                          <span className="text-[var(--accent-warn)]">-${totalFeesSummary.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-[var(--text-muted)] uppercase block">Entrada / Saída</span>
+                          <span className="text-[var(--text-main)]">
+                            ${entryFeesSummary.toFixed(4)} / ${totalExitFeesSummary.toFixed(4)}
+                          </span>
+                        </div>
+                        {totalFundingSummary !== 0 && (
+                          <div>
+                            <span className="text-[10px] text-[var(--text-muted)] uppercase block">Funding / Ajuste</span>
+                            <span className={totalFundingSummary >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}>
+                              {totalFundingSummary >= 0 ? '+' : '-'}${Math.abs(totalFundingSummary).toFixed(4)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* ABA: DIÁRIO */}
                 {modalDetalhes.abaAtiva === 'DIARIO' && (() => {
@@ -3387,7 +3531,7 @@ export default function TradeDeskView({
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex gap-1">
                             {[1, 2, 3, 4, 5].map((star) => (
-                              <span key={star} className={`text-xl ${star <= (fullDiary.notaTrade || 0) ? 'text-amber-400' : 'text-[var(--text-subtle)] opacity-35'}`}>
+                              <span key={star} className={`text-xl ${star <= (fullDiary.notaTrade || 0) ? 'text-[var(--accent-warn)]' : 'text-[var(--text-subtle)] opacity-35'}`}>
                                 ★
                               </span>
                             ))}
@@ -3427,7 +3571,7 @@ export default function TradeDeskView({
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-[10px] uppercase text-[var(--text-muted)] font-normal">Contexto &amp; Gatilho</p>
                             {fullDiary.gatilhoEntrada && (
-                              <span className="text-[11px] font-mono text-emerald-500">{fullDiary.gatilhoEntrada}</span>
+                              <span className="text-[11px] font-mono text-[var(--accent-info)]">{fullDiary.gatilhoEntrada}</span>
                             )}
                           </div>
                           {fullDiary.analiseContexto && (
@@ -3458,43 +3602,43 @@ export default function TradeDeskView({
                   const exitHistory = parseTradeExitHistory(origTradeDetail?.notas);
 
                   return (
-                  <div className="space-y-4 text-[#e4e4e7]">
+                  <div className="space-y-4 text-[var(--text-main)]">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div className="flex flex-col p-3 bg-zinc-950 rounded-lg border border-zinc-800">
-                        <span className="text-[10px] text-zinc-400 uppercase font-normal">
+                      <div className="flex flex-col p-3 bg-[var(--bg-surface-subtle)] rounded-lg border border-[var(--border-color)]">
+                        <span className="text-[10px] text-[var(--text-muted)] uppercase font-normal">
                           {tradeParaExibir.status === 'ABERTO' && exitHistory.length > 0 ? 'Margem Restante' : 'Margem (Sem Alav.)'}
                         </span>
-                        <span className="text-sm font-mono text-white mt-0.5">
+                        <span className="text-sm font-mono text-[var(--text-main)] mt-0.5">
                           $ {(Number(tradeParaExibir.cotacaoCompra) * activeQtyDetail).toFixed(2)}
                         </span>
                       </div>
-                      <div className="flex flex-col p-3 bg-zinc-950 rounded-lg border border-zinc-800">
-                        <span className="text-[10px] text-zinc-400 uppercase font-normal">Alavancagem</span>
-                        <span className="text-sm font-mono text-amber-400 mt-0.5">
+                      <div className="flex flex-col p-3 bg-[var(--bg-surface-subtle)] rounded-lg border border-[var(--border-color)]">
+                        <span className="text-[10px] text-[var(--text-muted)] uppercase font-normal">Alavancagem</span>
+                        <span className="text-sm font-mono text-[var(--accent-warn)] mt-0.5">
                           {getTradeLeverage(tradeParaExibir)}x
                         </span>
                       </div>
-                      <div className="flex flex-col p-3 bg-zinc-950 rounded-lg border border-zinc-800">
-                        <span className="text-[10px] text-zinc-400 uppercase font-normal">
+                      <div className="flex flex-col p-3 bg-[var(--bg-surface-subtle)] rounded-lg border border-[var(--border-color)]">
+                        <span className="text-[10px] text-[var(--text-muted)] uppercase font-normal">
                           {tradeParaExibir.status === 'ABERTO' && exitHistory.length > 0 ? 'Exposição Restante' : 'Exposição'}
                         </span>
-                        <span className="text-sm font-mono text-white mt-0.5">
+                        <span className="text-sm font-mono text-[var(--text-main)] mt-0.5">
                           $ {(Number(tradeParaExibir.cotacaoCompra) * activeQtyDetail * getTradeLeverage(tradeParaExibir)).toFixed(2)}
                         </span>
                       </div>
                     </div>
-                    <div className="flex justify-between items-center p-3 bg-zinc-950 rounded-lg border border-zinc-800">
-                      <span className="text-xs text-zinc-400 uppercase font-normal">Preço de Entrada</span>
-                      <span className="text-sm font-mono text-white">$ {tradeParaExibir.cotacaoCompra}</span>
+                    <div className="flex justify-between items-center p-3 bg-[var(--bg-surface-subtle)] rounded-lg border border-[var(--border-color)]">
+                      <span className="text-xs text-[var(--text-muted)] uppercase font-normal">Preço de Entrada</span>
+                      <span className="text-sm font-mono text-[var(--text-main)]">$ {tradeParaExibir.cotacaoCompra}</span>
                     </div>
-                    <div className="flex justify-between items-center p-3 bg-red-500/5 rounded-lg border border-red-500/20">
-                      <span className="text-xs text-red-400 uppercase font-normal">Stop Loss</span>
-                      <span className="text-sm font-mono text-red-400">$ {tradeParaExibir.stopLoss || '—'}</span>
+                    <div className="flex justify-between items-center p-3 bg-[var(--color-short-soft)] rounded-lg border border-[var(--color-short)]/25">
+                      <span className="text-xs text-[var(--color-short)] uppercase font-normal">Stop Loss</span>
+                      <span className="text-sm font-mono text-[var(--color-short)]">$ {tradeParaExibir.stopLoss || '—'}</span>
                     </div>
-                    <div className="p-3 bg-green-500/5 rounded-lg border border-green-500/20 space-y-2">
+                    <div className="p-3 bg-[var(--color-long-soft)] rounded-lg border border-[var(--color-long)]/25 space-y-2">
                       <div className="flex justify-between items-center">
-                        <span className="text-xs text-green-400 uppercase font-normal">Metas de Saída (Take Profit)</span>
-                        <span className="text-[10px] text-green-500 font-mono font-normal">
+                        <span className="text-xs text-[var(--color-long)] uppercase font-normal">Metas de Saída (Take Profit)</span>
+                        <span className="text-[10px] text-[var(--color-long)] font-mono font-normal">
                           {tradeParaExibir.targets?.filter((t: any) => t && Number(t) > 0).length || 0} alvos configurados
                         </span>
                       </div>
@@ -3513,20 +3657,20 @@ export default function TradeDeskView({
                               const pct = closePcts[idx];
                               const estQty = pct && activeQtyDetail > 0 ? activeQtyDetail * (pct / 100) : null;
                               return (
-                                <div key={idx} className="bg-zinc-900/60 p-2 rounded border border-zinc-800 flex flex-col">
+                                <div key={idx} className="bg-[var(--bg-surface)] p-2 rounded border border-[var(--border-color)] flex flex-col">
                                   <div className="flex items-center justify-between gap-1">
-                                    <span className="text-[9px] text-zinc-400">{alvo.label}</span>
+                                    <span className="text-[9px] text-[var(--text-muted)]">{alvo.label}</span>
                                     {pct && (
-                                      <span className="text-[9px] text-emerald-400 bg-emerald-500/10 px-1 rounded">
+                                      <span className="text-[9px] text-[var(--color-long)] bg-[var(--color-long-soft)] px-1 rounded">
                                         {pct}%
                                       </span>
                                     )}
                                   </div>
-                                  <span className="text-xs font-normal text-green-400">
+                                  <span className="text-xs font-normal text-[var(--color-long)]">
                                     {alvo.val && Number(alvo.val) > 0 ? `$${formatSmart(alvo.val)}` : '—'}
                                   </span>
                                   {estQty !== null && (
-                                    <span className="text-[9px] text-zinc-500 truncate">
+                                    <span className="text-[9px] text-[var(--text-subtle)] truncate">
                                       ≈ {formatSmart(estQty)}
                                     </span>
                                   )}
@@ -3550,35 +3694,53 @@ export default function TradeDeskView({
                         </div>
                         <div className="divide-y divide-[var(--border-color)]/70">
                           {exitHistory.map((ex, idx) => (
-                            <div key={idx} className="py-1.5 flex items-center justify-between gap-3 text-xs font-mono">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className={`text-[10px] px-1.5 py-0.5 rounded ${
-                                    ex.tipo === 'TOTAL'
-                                      ? 'bg-blue-500/15 text-blue-500'
-                                      : 'bg-violet-500/15 text-violet-400'
-                                  }`}
-                                >
-                                  {ex.tipo}
-                                </span>
-                                <span className="text-[11px] text-[var(--text-muted)] truncate">
-                                  {formatDateTimeDDMMAAHHMM(ex.data_hora)}
-                                </span>
-                                {ex.alvo_label && (
-                                  <span className="text-[10px] text-emerald-500">{ex.alvo_label}</span>
-                                )}
+                            <div key={idx} className="py-1.5 space-y-1 text-xs font-mono">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                      ex.tipo === 'TOTAL'
+                                        ? 'bg-[var(--accent-info-soft)] text-[var(--accent-info)]'
+                                        : 'bg-[var(--accent-primary-soft)] text-[var(--text-main)]'
+                                    }`}
+                                  >
+                                    {ex.tipo}
+                                  </span>
+                                  <span className="text-[11px] text-[var(--text-muted)] truncate">
+                                    {formatDateTimeDDMMAAHHMM(ex.data_hora)}
+                                  </span>
+                                  {ex.alvo_label && (
+                                    <span className="text-[10px] text-[var(--color-long)]">{ex.alvo_label}</span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-3 tabular-nums shrink-0">
+                                  <span className="text-[var(--text-muted)]">
+                                    {formatSmart(ex.quantidade_realizada)} {tradeParaExibir.ativo}
+                                  </span>
+                                  <span className="text-[var(--text-main)]">
+                                    @${formatSmart(ex.preco_saida)}
+                                  </span>
+                                  <span className={ex.pnl_realizado_usd >= 0 ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'}>
+                                    {ex.pnl_realizado_usd >= 0 ? '+' : '-'}${Math.abs(ex.pnl_realizado_usd).toFixed(2)}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex items-center gap-3 tabular-nums shrink-0">
-                                <span className="text-[var(--text-muted)]">
-                                  {formatSmart(ex.quantidade_realizada)} {tradeParaExibir.ativo}
-                                </span>
-                                <span className="text-[var(--text-main)]">
-                                  @${formatSmart(ex.preco_saida)}
-                                </span>
-                                <span className={ex.pnl_realizado_usd >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
-                                  {ex.pnl_realizado_usd >= 0 ? '+' : '-'}${Math.abs(ex.pnl_realizado_usd).toFixed(2)}
-                                </span>
-                              </div>
+                              {(ex.taxa_proporcional_usd > 0 || (ex.taxa_saida_usd || 0) > 0 || (ex.funding_ajuste_usd || 0) !== 0 || (ex.ajuste_manual_usd || 0) !== 0) && (
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-[var(--text-muted)] pl-1">
+                                  {ex.taxa_proporcional_usd > 0 && (
+                                    <span>Taxa Ent.: -${ex.taxa_proporcional_usd.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}</span>
+                                  )}
+                                  {(ex.taxa_saida_usd || 0) > 0 && (
+                                    <span>Taxa Saída: -${(ex.taxa_saida_usd || 0).toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}</span>
+                                  )}
+                                  {(ex.funding_ajuste_usd || 0) !== 0 && (
+                                    <span>Funding: {(ex.funding_ajuste_usd || 0) >= 0 ? '+' : '-'}${Math.abs(ex.funding_ajuste_usd || 0).toFixed(4)}</span>
+                                  )}
+                                  {(ex.ajuste_manual_usd || 0) !== 0 && (
+                                    <span className="text-[var(--accent-info)]">Ajuste Corretora: {(ex.ajuste_manual_usd || 0) >= 0 ? '+' : '-'}${Math.abs(ex.ajuste_manual_usd || 0).toFixed(4)}</span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -3624,7 +3786,7 @@ export default function TradeDeskView({
                           </div>
                           <div className="pt-1.5 border-t border-[var(--border-color)] flex items-center justify-between text-[11px] font-mono">
                             <span className="text-[var(--text-muted)]">Preço Médio Consolidado</span>
-                            <span className="text-blue-500 font-medium">
+                            <span className="text-[var(--accent-info)] font-medium">
                               ${formatSmart(tradeParaExibir.cotacaoCompra)}
                             </span>
                           </div>
@@ -3646,7 +3808,7 @@ export default function TradeDeskView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
           <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-sm w-full p-4 sm:p-5 shadow-2xl space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-destructive-soft)] text-[var(--accent-destructive)] flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4" />
               </div>
               <div>
@@ -3670,7 +3832,7 @@ export default function TradeDeskView({
               <button
                 type="button"
                 onClick={() => executeDeleteIds(deleteConfirm.ids)}
-                className="h-8 px-3 rounded-md text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
+                className="h-8 px-3 rounded-md text-xs font-normal text-[#FFFFFF] dark:text-[#05070A] bg-[var(--accent-destructive)] hover:bg-[var(--accent-destructive-hover)] transition-colors cursor-pointer shadow-xs"
               >
                 Remover
               </button>

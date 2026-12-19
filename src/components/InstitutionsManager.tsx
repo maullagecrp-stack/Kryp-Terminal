@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Building2, 
   Trash2, 
@@ -19,7 +19,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  DownloadCloud,
+  AlertTriangle,
   Layers,
   ArrowDownToLine,
   FileUp,
@@ -27,14 +27,27 @@ import {
   CreditCard,
   Mail,
   Hash,
-  Tag
+  Tag,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  Server
 } from 'lucide-react';
 import { Instituicao, InstituicaoConta, InstituicaoTipo, Trade, Hold } from '../types';
 import type { QuantfuryImportSummary } from '../lib/quantfuryParser';
 import { parseQuantfuryPdfFile } from '../lib/quantfuryPdfClient';
-import { testExchangeConnection, ConnectionTestResult } from '../lib/exchangeApi';
+import {
+  testExchangeConnection,
+  fetchExchangeDiagnostics,
+  getExchangeProfile,
+  cleanCredential,
+  cleanApiToken,
+  ConnectionTestResult,
+  ExchangeDiagnosticsResponse,
+} from '../lib/exchangeApi';
 import { getPrimaryAccount, resolveRecordAccount } from '../lib/institutionAccounts';
-import { formatDateDDMMAA } from '../lib/dateFormat';
+import { formatDateTimeDDMMAAHHMM, getLocalDateTimeInputValue } from '../lib/dateFormat';
+import DateTimeInput from './DateTimeInput';
 import ExchangeSyncModal from './ExchangeSyncModal';
 import MasterPasswordModal from './MasterPasswordModal';
 import InstitutionIcon, { PRESET_INSTITUTION_ICONS, detectIconFromName } from './InstitutionIcon';
@@ -42,6 +55,7 @@ import {
   hasMasterPasswordConfigured,
   isSessionUnlocked,
   getSessionPassword,
+  clearSessionPassword,
   encryptInstitution,
   decryptInstitution,
   isEncrypted,
@@ -62,6 +76,7 @@ interface InstitutionsManagerProps {
     api_secret?: string;
     passphrase?: string;
     ambiente?: 'Mainnet' | 'Testnet';
+    status_conexao?: 'Conectado' | 'Pendente' | 'Erro' | 'Não configurado';
     contas?: InstituicaoConta[];
     initialAccount?: {
       nome_conta: string;
@@ -71,19 +86,11 @@ interface InstitutionsManagerProps {
       referencia?: string;
     };
   }) => void;
-  onUpdateInstitution: (id: string, inst: { 
-    nome: string; 
-    tipo: InstituicaoTipo; 
-    cor_hex: string; 
-    native_coin?: string;
-    icone?: string;
-    api_key?: string;
-    api_secret?: string;
-    passphrase?: string;
-    ambiente?: 'Mainnet' | 'Testnet';
-    status_conexao?: 'Conectado' | 'Erro' | 'Não configurado';
-    ultimo_sync?: string;
-  }) => void;
+  onUpdateInstitution: (
+    id: string,
+    inst: Partial<Instituicao>,
+    options?: { silent?: boolean }
+  ) => void;
   onDeleteInstitution: (id: string) => void;
   onSaveAccount?: (
     institutionId: string,
@@ -118,7 +125,7 @@ export default function InstitutionsManager({
   onNavigateTab = () => {},
   showNotification = () => {},
 }: InstitutionsManagerProps) {
-  const getTodayDate = () => new Date().toISOString().slice(0, 10);
+  const getTodayDate = () => getLocalDateTimeInputValue();
 
   // Campos básicos
   const [nome, setNome] = useState('');
@@ -175,14 +182,91 @@ export default function InstitutionsManager({
   // Visibilidade de senhas
   const [showSecret, setShowSecret] = useState(false);
   const [showPassphrase, setShowPassphrase] = useState(false);
-  const [showApiSection, setShowApiSection] = useState(true);
-
   // Teste de conexão local no formulário
   const [testingFormConnection, setTestingFormConnection] = useState(false);
   const [formTestResult, setFormTestResult] = useState<ConnectionTestResult | null>(null);
+  const [lastTestedSignature, setLastTestedSignature] = useState('');
+  const [initialEditSignature, setInitialEditSignature] = useState('');
 
-  // Edit mode tracking
+  // Diagnóstico de conectividade e IP de saída do servidor
+  const [diagnostics, setDiagnostics] = useState<ExchangeDiagnosticsResponse | null>(null);
+  const [loadingDiagnostics, setLoadingDiagnostics] = useState(false);
+  const [showDiagnosticsDetails, setShowDiagnosticsDetails] = useState(false);
+  const [copiedServerIp, setCopiedServerIp] = useState(false);
+
+  const loadDiagnostics = useCallback(async (refresh = false) => {
+    setLoadingDiagnostics(true);
+    try {
+      const data = await fetchExchangeDiagnostics(refresh);
+      if (data) setDiagnostics(data);
+    } finally {
+      setLoadingDiagnostics(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDiagnostics(false);
+  }, [loadDiagnostics]);
+
+  const handleCopyServerIp = async () => {
+    if (!diagnostics?.outboundIp) return;
+    try {
+      await navigator.clipboard.writeText(diagnostics.outboundIp);
+      setCopiedServerIp(true);
+      showNotification(`IP ${diagnostics.outboundIp} copiado para a área de transferência.`, 'info');
+      setTimeout(() => setCopiedServerIp(false), 2000);
+    } catch {
+      showNotification('Não foi possível copiar o IP automaticamente.', 'error');
+    }
+  };
+
+  const buildCredSignature = (
+    n: string,
+    amb: 'Mainnet' | 'Testnet',
+    k: string,
+    s: string,
+    p: string
+  ) => `${n.trim().toLowerCase()}|${amb}|${cleanApiToken(k)}|${cleanApiToken(s)}|${cleanCredential(p)}`;
+
+  // Edit mode tracking & refs para rolagem/foco imediato ao editar chaves
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
+  const [savingForm, setSavingForm] = useState(false);
+  const [decryptWarningInst, setDecryptWarningInst] = useState<Instituicao | null>(null);
+  const [highlightedApiKeys, setHighlightedApiKeys] = useState(false);
+  const formSectionRef = useRef<HTMLDivElement>(null);
+  const apiKeysSectionRef = useRef<HTMLDivElement>(null);
+  const apiKeyInputRef = useRef<HTMLInputElement>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
+  const focusEditTarget = useCallback((focusApiKeys: boolean) => {
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (focusApiKeys && apiKeysSectionRef.current) {
+          apiKeysSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setHighlightedApiKeys(true);
+          apiKeyInputRef.current?.focus({ preventScroll: true });
+          highlightTimerRef.current = setTimeout(() => {
+            setHighlightedApiKeys(false);
+            highlightTimerRef.current = null;
+          }, 2400);
+        } else if (formSectionRef.current) {
+          formSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 80);
+    });
+  }, []);
 
   // Modal de Sincronização e Importação
   const [syncModalInstitution, setSyncModalInstitution] = useState<Instituicao | null>(null);
@@ -218,11 +302,11 @@ export default function InstitutionsManager({
 
   const ensureVaultUnlocked = (
     action: (masterPwd: string) => Promise<void>,
-    opts?: { title?: string; description?: string }
+    opts?: { title?: string; description?: string; forceMode?: 'set' | 'unlock' }
   ) => {
     const hasConfigured = hasMasterPasswordConfigured();
     const currentPwd = getSessionPassword();
-    if (hasConfigured && currentPwd) {
+    if (currentPwd && (hasConfigured || opts?.forceMode === 'unlock')) {
       void action(currentPwd);
       return;
     }
@@ -230,7 +314,7 @@ export default function InstitutionsManager({
     setPendingVaultAction(() => action);
     setVaultModal({
       isOpen: true,
-      mode: hasConfigured ? 'unlock' : 'set',
+      mode: opts?.forceMode ?? (hasConfigured ? 'unlock' : 'set'),
       title: opts?.title,
       description: opts?.description,
     });
@@ -252,12 +336,17 @@ export default function InstitutionsManager({
     setShowSecret(false);
     setShowPassphrase(false);
     setEditingId(null);
+    setDecryptWarningInst(null);
     setFormTestResult(null);
+    setLastTestedSignature('');
+    setInitialEditSignature('');
     setAccountEditor((prev) => (prev?.source === 'form' ? null : prev));
   };
 
   const handleNomeChange = (val: string) => {
     setNome(val);
+    setFormTestResult(null);
+    setLastTestedSignature('');
     // Se o usuário ainda não escolheu um ícone específico, tenta auto-detectar
     if (!icone && !customIconUrl) {
       const autoIcon = detectIconFromName(val);
@@ -307,17 +396,34 @@ export default function InstitutionsManager({
     const finalIcone = customIconUrl.trim() || icone || detectIconFromName(nome.trim()) || undefined;
     const primaryPrepared = preparedAccounts?.find((a) => a.is_padrao) || preparedAccounts?.[0];
 
+    const cleanedApiKey = cleanApiToken(apiKey);
+    const cleanedApiSecret = cleanApiToken(apiSecret);
+    const cleanedPassphrase = cleanCredential(passphrase);
+    const currentSig = buildCredSignature(nome, ambiente, cleanedApiKey, cleanedApiSecret, cleanedPassphrase);
+    const existingInst = editingId ? institutions.find((i) => i.id === editingId) : undefined;
+
+    let resolvedStatus: 'Conectado' | 'Pendente' | 'Erro' | 'Não configurado' = 'Não configurado';
+    if (cleanedApiKey && cleanedApiSecret) {
+      if (formTestResult && lastTestedSignature === currentSig) {
+        resolvedStatus = formTestResult.success ? 'Conectado' : 'Erro';
+      } else if (existingInst && initialEditSignature === currentSig && existingInst.status_conexao) {
+        resolvedStatus = existingInst.status_conexao;
+      } else {
+        resolvedStatus = 'Pendente';
+      }
+    }
+
     const basePayload = {
       nome: nome.trim(),
       tipo,
       cor_hex: corHex,
       native_coin: nativeCoin.trim().toUpperCase(),
       icone: finalIcone,
-      api_key: apiKey.trim(),
-      api_secret: apiSecret.trim(),
-      passphrase: passphrase.trim(),
+      api_key: cleanedApiKey,
+      api_secret: cleanedApiSecret,
+      passphrase: cleanedPassphrase,
       ambiente,
-      status_conexao: apiKey.trim() && apiSecret.trim() ? ('Conectado' as const) : ('Não configurado' as const),
+      status_conexao: resolvedStatus,
       ...(!editingId && preparedAccounts
         ? {
             contas: preparedAccounts,
@@ -335,33 +441,43 @@ export default function InstitutionsManager({
     };
 
     const hasCredentialsToSave = Boolean(basePayload.api_key || basePayload.api_secret || basePayload.passphrase);
+    const shouldPreserveUndecryptable = Boolean(
+      editingId && decryptWarningInst && decryptWarningInst.id === editingId && !hasCredentialsToSave && existingInst
+    );
 
     const persistWithEncryption = async (masterPwd: string) => {
-      const tempInst: Instituicao = {
-        id: editingId || 'temp',
-        nome: basePayload.nome,
-        tipo: basePayload.tipo,
-        cor_hex: basePayload.cor_hex,
-        created_at: new Date().toISOString(),
-        api_key: basePayload.api_key,
-        api_secret: basePayload.api_secret,
-        passphrase: basePayload.passphrase,
-      };
-      const encrypted = await encryptInstitution(tempInst, masterPwd);
-      const encryptedPayload = {
-        ...basePayload,
-        api_key: encrypted.api_key,
-        api_secret: encrypted.api_secret,
-        passphrase: encrypted.passphrase,
-      };
+      setSavingForm(true);
+      try {
+        const tempInst: Instituicao = {
+          id: editingId || 'temp',
+          nome: basePayload.nome,
+          tipo: basePayload.tipo,
+          cor_hex: basePayload.cor_hex,
+          created_at: new Date().toISOString(),
+          api_key: basePayload.api_key,
+          api_secret: basePayload.api_secret,
+          passphrase: basePayload.passphrase,
+        };
+        const encrypted = await encryptInstitution(tempInst, masterPwd);
+        const encryptedPayload = {
+          ...basePayload,
+          api_key: encrypted.api_key,
+          api_secret: encrypted.api_secret,
+          passphrase: encrypted.passphrase,
+        };
 
-      if (editingId) {
-        onUpdateInstitution(editingId, encryptedPayload);
-      } else {
-        onAddInstitution(encryptedPayload);
+        if (editingId) {
+          onUpdateInstitution(editingId, encryptedPayload);
+        } else {
+          onAddInstitution(encryptedPayload);
+        }
+        resetForm();
+        refreshVaultFlags();
+      } catch (err: any) {
+        showNotification(err?.message || 'Não foi possível criptografar e salvar as chaves.', 'error');
+      } finally {
+        setSavingForm(false);
       }
-      resetForm();
-      refreshVaultFlags();
     };
 
     if (hasCredentialsToSave) {
@@ -377,7 +493,12 @@ export default function InstitutionsManager({
     }
 
     if (editingId) {
-      onUpdateInstitution(editingId, basePayload);
+      if (shouldPreserveUndecryptable && existingInst) {
+        const { api_key: _k, api_secret: _s, passphrase: _p, status_conexao: _st, ...metaOnly } = basePayload;
+        onUpdateInstitution(editingId, metaOnly);
+      } else {
+        onUpdateInstitution(editingId, basePayload);
+      }
     } else {
       onAddInstitution(basePayload);
     }
@@ -385,7 +506,10 @@ export default function InstitutionsManager({
     resetForm();
   };
 
-  const populateEditForm = (inst: Instituicao) => {
+  const populateEditForm = (
+    inst: Instituicao,
+    opts?: { focusApiKeys?: boolean; undecryptableSource?: Instituicao | null }
+  ) => {
     setEditingId(inst.id);
     setNome(inst.nome);
     setTipo(inst.tipo);
@@ -399,31 +523,58 @@ export default function InstitutionsManager({
       setIcone(currentIcon);
       setCustomIconUrl('');
     }
-    setApiKey(inst.api_key || '');
-    setApiSecret(inst.api_secret || '');
-    setPassphrase(inst.passphrase || '');
-    setAmbiente(inst.ambiente || 'Mainnet');
+    const loadedKey = cleanCredential(inst.api_key);
+    const loadedSecret = cleanCredential(inst.api_secret);
+    const loadedPass = cleanCredential(inst.passphrase);
+    const loadedAmb = inst.ambiente || 'Mainnet';
+    setApiKey(loadedKey);
+    setApiSecret(loadedSecret);
+    setPassphrase(loadedPass);
+    setAmbiente(loadedAmb);
+    setDecryptWarningInst(opts?.undecryptableSource ?? null);
     setFormTestResult(null);
+    setLastTestedSignature('');
+    setInitialEditSignature(buildCredSignature(inst.nome, loadedAmb, loadedKey, loadedSecret, loadedPass));
+    focusEditTarget(Boolean(opts?.focusApiKeys));
   };
 
-  const handleEditClick = (inst: Instituicao) => {
+  const handleEditClick = (inst: Instituicao, opts?: { focusApiKeys?: boolean }) => {
+    const latest = institutions.find((i) => i.id === inst.id);
+    const mergedInst: Instituicao = {
+      ...(latest || inst),
+      api_key: !isEncrypted(inst.api_key) ? inst.api_key : (latest?.api_key ?? inst.api_key),
+      api_secret: !isEncrypted(inst.api_secret) ? inst.api_secret : (latest?.api_secret ?? inst.api_secret),
+      passphrase: !isEncrypted(inst.passphrase) ? inst.passphrase : (latest?.passphrase ?? inst.passphrase),
+    };
+
     const needsDecrypt =
-      isEncrypted(inst.api_key) || isEncrypted(inst.api_secret) || isEncrypted(inst.passphrase);
+      isEncrypted(mergedInst.api_key) || isEncrypted(mergedInst.api_secret) || isEncrypted(mergedInst.passphrase);
     if (!needsDecrypt) {
-      populateEditForm(inst);
+      populateEditForm(mergedInst, opts);
       return;
     }
 
     ensureVaultUnlocked(
       async (masterPwd) => {
+        setLoadingEditId(mergedInst.id);
         try {
-          const decrypted = await decryptInstitution(inst, masterPwd);
-          populateEditForm(decrypted);
+          const decrypted = await decryptInstitution(mergedInst, masterPwd);
+          populateEditForm(decrypted, opts);
         } catch {
-          showNotification('Não foi possível descriptografar as credenciais desta instituição.', 'error');
+          showNotification(
+            'Não foi possível descriptografar as chaves salvas. Você pode informar novas chaves ou tentar outra senha mestre.',
+            'error'
+          );
+          populateEditForm(
+            { ...mergedInst, api_key: '', api_secret: '', passphrase: '' },
+            { focusApiKeys: true, undecryptableSource: mergedInst }
+          );
+        } finally {
+          setLoadingEditId(null);
         }
       },
       {
+        forceMode: 'unlock',
         title: 'Desbloquear para Editar Chaves',
         description: 'Informe a Senha Mestre para visualizar e editar as credenciais salvas.',
       }
@@ -448,6 +599,7 @@ export default function InstitutionsManager({
         }
       },
       {
+        forceMode: 'unlock',
         title: 'Desbloquear Credenciais da Corretora',
         description: 'Desbloqueie o cofre nesta sessão para autenticar e sincronizar saldos.',
       }
@@ -458,10 +610,14 @@ export default function InstitutionsManager({
     resetForm();
   };
 
-  // Testar conexão direto do formulário
+  // Testar conexão real direto do formulário
   const handleTestFormConnection = async () => {
-    if (!apiKey.trim() || !apiSecret.trim()) {
-      showNotification('Preencha a API Key e Secret para testar.', 'info');
+    const cleanedKey = cleanApiToken(apiKey);
+    const cleanedSecret = cleanApiToken(apiSecret);
+    const cleanedPass = cleanCredential(passphrase);
+
+    if (!cleanedKey || !cleanedSecret) {
+      showNotification('Preencha a API Key e o API Secret para testar.', 'info');
       return;
     }
 
@@ -474,17 +630,31 @@ export default function InstitutionsManager({
       tipo,
       cor_hex: corHex,
       created_at: new Date().toISOString(),
-      api_key: apiKey.trim(),
-      api_secret: apiSecret.trim(),
-      passphrase: passphrase.trim(),
-      ambiente
+      api_key: cleanedKey,
+      api_secret: cleanedSecret,
+      passphrase: cleanedPass,
+      ambiente,
     };
+    const testedSig = buildCredSignature(tempInst.nome, ambiente, cleanedKey, cleanedSecret, cleanedPass);
 
     try {
       const result = await testExchangeConnection(tempInst);
       setFormTestResult(result);
+      setLastTestedSignature(testedSig);
+
+      if (editingId && initialEditSignature === testedSig) {
+        onUpdateInstitution(
+          editingId,
+          {
+            status_conexao: result.success ? 'Conectado' : 'Erro',
+            ...(result.success ? { ultimo_sync: new Date().toISOString() } : {}),
+          },
+          { silent: true }
+        );
+      }
+
       if (result.success) {
-        showNotification(`Conexão com ${tempInst.nome} bem-sucedida! (${result.latencyMs}ms)`, 'success');
+        showNotification(`Conexão com ${tempInst.nome} autenticada! (${result.latencyMs}ms)`, 'success');
       } else {
         showNotification(result.message, 'error');
       }
@@ -493,9 +663,10 @@ export default function InstitutionsManager({
         success: false,
         latencyMs: 0,
         exchangeName: tempInst.nome,
-        message: 'Erro ao validar conexão com a exchange.',
-        permissions: []
+        message: 'Erro ao validar conexão com a corretora.',
+        permissions: [],
       });
+      setLastTestedSignature(testedSig);
     } finally {
       setTestingFormConnection(false);
     }
@@ -589,11 +760,11 @@ export default function InstitutionsManager({
   // Helper icons for Institution Types
   const getTipoIcon = (t: InstituicaoTipo) => {
     switch (t) {
-      case 'CEX': return <Globe className="w-3.5 h-3.5 text-blue-400" />;
-      case 'DEX': return <TrendingUp className="w-3.5 h-3.5 text-amber-500" />;
-      case 'Wallet': return <Wallet className="w-3.5 h-3.5 text-emerald-400" />;
-      case 'Bank': return <DollarSign className="w-3.5 h-3.5 text-purple-400" />;
-      default: return <HelpCircle className="w-3.5 h-3.5 text-zinc-400" />;
+      case 'CEX': return <Globe className="w-3.5 h-3.5 text-[var(--accent-info)]" />;
+      case 'DEX': return <TrendingUp className="w-3.5 h-3.5 text-[var(--accent-warn)]" />;
+      case 'Wallet': return <Wallet className="w-3.5 h-3.5 text-[var(--accent-primary-fg)]" />;
+      case 'Bank': return <DollarSign className="w-3.5 h-3.5 text-[var(--text-muted)]" />;
+      default: return <HelpCircle className="w-3.5 h-3.5 text-[var(--text-muted)]" />;
     }
   };
 
@@ -607,8 +778,14 @@ export default function InstitutionsManager({
     }
   };
 
-  // Verifica se o nome digitado sugere necessidade de senha (OKX, KuCoin, Bitget)
-  const isPassphraseRequired = ['okx', 'bitget', 'kucoin'].some(b => nome.toLowerCase().includes(b));
+  const formProfile = getExchangeProfile(nome);
+  const isPassphraseRequired = formProfile.requiresPassphrase;
+  const formDiagEntry = formProfile.diagnosticId
+    ? diagnostics?.exchanges.find((e) => e.id === formProfile.diagnosticId)
+    : undefined;
+
+  const onlineExchangesCount = diagnostics ? diagnostics.exchanges.filter((e) => e.status === 'ok').length : 0;
+  const blockedExchangesCount = diagnostics ? diagnostics.exchanges.filter((e) => e.status === 'geo_blocked').length : 0;
 
   const totalAccounts = institutions.reduce((sum, inst) => sum + (inst.contas?.length || 0), 0);
   const quantfuryInst = institutions.find((i) => i.nome.toLowerCase().includes('quantfury'));
@@ -633,7 +810,7 @@ export default function InstitutionsManager({
             <button
               type="button"
               onClick={() => handleOpenQuantfuryPdfModal(quantfuryInst.nome)}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-[var(--accent-info)]/30 bg-[var(--accent-info-soft)] text-[var(--accent-info)] hover:opacity-90 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
               title="Importar Relatório Quantfury (PDF) para Hold"
             >
               <FileUp className="w-3.5 h-3.5" />
@@ -658,9 +835,9 @@ export default function InstitutionsManager({
             }}
             className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               vaultHasPassword && vaultUnlocked
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
+                ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/30 text-[var(--accent-info)]'
                 : vaultHasPassword
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
+                ? 'bg-[var(--accent-warn-soft)] border-[var(--accent-warn)]/30 text-[var(--accent-warn)]'
                 : 'bg-[var(--bg-surface-subtle)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
             title="Gerenciar criptografia AES-GCM das chaves de API"
@@ -679,18 +856,148 @@ export default function InstitutionsManager({
         </div>
       </div>
 
+      {/* ─── DIAGNÓSTICO DE REDE & IP DE SAÍDA DAS APIS ─── */}
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg px-3 py-2 space-y-2 transition-colors">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[var(--text-main)]">
+              <Server className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
+              <span className="text-[11px] font-medium">IP de saída:</span>
+              <span className="font-mono text-[11px] text-[var(--text-main)]">
+                {diagnostics?.outboundIp
+                  ? `${diagnostics.outboundIp}${diagnostics.country ? ` (${diagnostics.country})` : ''}`
+                  : loadingDiagnostics
+                  ? 'Consultando...'
+                  : 'Indisponível'}
+              </span>
+            </div>
+            {diagnostics?.outboundIp && (
+              <button
+                type="button"
+                onClick={handleCopyServerIp}
+                className="inline-flex items-center gap-1 h-8 px-2 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-input)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer transition-colors"
+                title="Copiar IP de saída para cadastrar na whitelist da corretora"
+              >
+                {copiedServerIp ? <Check className="w-3 h-3 text-[var(--accent-info)]" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedServerIp ? 'Copiado' : 'Copiar IP'}</span>
+              </button>
+            )}
+            <div className="h-4 w-px bg-[var(--border-color)] hidden sm:block" />
+            <div className="flex items-center gap-2 flex-wrap text-[11px]">
+              {diagnostics ? (
+                <>
+                  <span className="text-[var(--accent-info)] font-medium tabular-nums">
+                    {onlineExchangesCount} APIs acessíveis
+                  </span>
+                  {blockedExchangesCount > 0 && (
+                    <span className="text-[var(--accent-warn)] font-medium tabular-nums inline-flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      {blockedExchangesCount} com bloqueio regional ({diagnostics.country || 'região'})
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-[var(--text-muted)]">Verificando alcance das corretoras...</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 ml-auto">
+            <button
+              type="button"
+              onClick={() => setShowDiagnosticsDetails((prev) => !prev)}
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-input)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer transition-colors"
+            >
+              <span>{showDiagnosticsDetails ? 'Ocultar' : 'Ver corretoras'}</span>
+              {showDiagnosticsDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadDiagnostics(true)}
+              disabled={loadingDiagnostics}
+              className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40 transition-colors"
+              title="Reverificar conectividade das corretoras"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingDiagnostics ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {showDiagnosticsDetails && (
+          <div className="pt-2 border-t border-[var(--border-color)] space-y-2">
+            {diagnostics ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
+                {diagnostics.exchanges.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className={`rounded-md border px-2 py-1.5 text-[11px] flex items-center justify-between gap-1.5 ${
+                      ex.status === 'ok'
+                        ? 'border-[var(--accent-info)]/25 bg-[var(--accent-info-soft)]'
+                        : ex.status === 'geo_blocked'
+                        ? 'border-[var(--accent-warn)]/25 bg-[var(--accent-warn-soft)]'
+                        : 'border-[var(--accent-destructive)]/25 bg-[var(--accent-destructive-soft)]'
+                    }`}
+                  >
+                    <span className="font-medium text-[var(--text-main)] truncate">{ex.label}</span>
+                    <span
+                      className={`text-[10px] font-mono shrink-0 ${
+                        ex.status === 'ok'
+                          ? 'text-[var(--accent-info)]'
+                          : ex.status === 'geo_blocked'
+                          ? 'text-[var(--accent-warn)]'
+                          : 'text-[var(--accent-destructive)]'
+                      }`}
+                      title={ex.note || `HTTP ${ex.httpStatus}`}
+                    >
+                      {ex.status === 'ok'
+                        ? `${ex.latencyMs}ms`
+                        : ex.status === 'geo_blocked'
+                        ? `Bloq. ${ex.httpStatus}`
+                        : ex.status === 'timeout'
+                        ? 'Timeout'
+                        : 'Erro'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--text-muted)]">Aguardando diagnóstico do servidor...</p>
+            )}
+            <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+              Corretoras marcadas como <strong>Bloq.</strong> restringem conexões vindas da região deste servidor em nuvem (independente da chave estar correta). Use importação CSV para elas ou rode o app localmente. Para chaves com lista de IP, use o IP acima (em nuvem ele pode mudar após reinicializações; mantenha sempre permissão <strong>Somente Leitura</strong>).
+            </p>
+          </div>
+        )}
+      </div>
+
       <div id="institutions-manager-container" className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 text-[var(--text-main)] font-sans">
       
       {/* PARTE A: FORMULÁRIO DE CADASTRO COM CAMPOS DE API (5 colunas) */}
-      <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors space-y-2.5">
-        <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-2">
-          <div className="flex items-center gap-2">
-            <Building2 className="w-3.5 h-3.5 text-emerald-500" />
-            <h3 className="text-xs font-semibold text-[var(--text-main)]">
-              {editingId ? 'Editar Instituição' : 'Nova Instituição'}
+      <div
+        ref={formSectionRef}
+        className={`lg:col-span-5 lg:self-start bg-[var(--bg-surface)] border rounded-lg p-3 sm:p-3.5 transition-colors space-y-2.5 ${
+          editingId ? 'border-[var(--accent-info)]/50' : 'border-[var(--border-color)]'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] pb-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Building2 className={`w-3.5 h-3.5 shrink-0 ${editingId ? 'text-[var(--accent-info)]' : 'text-[var(--accent-primary-fg)]'}`} />
+            <h3 className="text-xs font-semibold text-[var(--text-main)] truncate">
+              {editingId ? `Editar Instituição${nome.trim() ? ` · ${nome.trim()}` : ''}` : 'Nova Instituição'}
             </h3>
           </div>
-          <span className="text-[11px] text-[var(--text-muted)]">CEX · DEX · Wallet · Bank</span>
+          {editingId ? (
+            <button
+              type="button"
+              onClick={() => focusEditTarget(true)}
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-info)] hover:opacity-80 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <KeyRound className="w-3 h-3" />
+              <span>Ir para chaves</span>
+            </button>
+          ) : (
+            <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap shrink-0">CEX · DEX · Wallet · Bank</span>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-2.5 text-xs">
@@ -706,7 +1013,7 @@ export default function InstitutionsManager({
                 placeholder="ex: Binance, Bybit, OKX, MetaMask"
                 value={nome}
                 onChange={(e) => handleNomeChange(e.target.value)}
-                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] transition-colors"
                 required
               />
             </div>
@@ -719,7 +1026,7 @@ export default function InstitutionsManager({
                 <select
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value as InstituicaoTipo)}
-                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] transition-colors cursor-pointer"
                 >
                   <option value="CEX">Corretora (CEX)</option>
                   <option value="DEX">DEX / DeFi</option>
@@ -737,7 +1044,7 @@ export default function InstitutionsManager({
                   placeholder="ex: BNB, BGB, OKB"
                   value={nativeCoin}
                   onChange={(e) => setNativeCoin(e.target.value)}
-                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] uppercase font-mono tracking-wider focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-[var(--text-muted)]"
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] uppercase font-mono tracking-wider focus:outline-none focus:border-[var(--accent-primary-fg)] transition-colors placeholder:text-[var(--text-muted)]"
                 />
               </div>
             </div>
@@ -751,7 +1058,7 @@ export default function InstitutionsManager({
                 <button
                   type="button"
                   onClick={() => setShowAllIcons(prev => !prev)}
-                  className="text-[11px] text-blue-500 hover:text-blue-400 cursor-pointer font-normal transition-colors"
+                  className="text-[11px] text-[var(--accent-info)] hover:opacity-80 cursor-pointer font-normal transition-colors"
                 >
                   {showAllIcons ? 'Menos Ícones' : 'Ver Todos'}
                 </button>
@@ -782,7 +1089,7 @@ export default function InstitutionsManager({
                         const matched = PRESET_INSTITUTION_ICONS.find(p => p.id.toLowerCase() === (icone || detectIconFromName(nome) || '').toLowerCase());
                         if (matched?.website) {
                           return (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--accent-info-soft)] text-[var(--accent-info)] border border-[var(--accent-info)]/25 font-mono">
                               Oficial ({matched.website})
                             </span>
                           );
@@ -794,7 +1101,7 @@ export default function InstitutionsManager({
                       <button
                         type="button"
                         onClick={() => { setIcone(''); setCustomIconUrl(''); }}
-                        className="text-[10px] text-[var(--text-muted)] hover:text-rose-400 cursor-pointer font-normal transition-colors ml-2"
+                        className="text-[10px] text-[var(--text-muted)] hover:text-[var(--accent-destructive)] cursor-pointer font-normal transition-colors ml-2"
                       >
                         Limpar
                       </button>
@@ -823,7 +1130,7 @@ export default function InstitutionsManager({
                         title={preset.website ? `${preset.label} (Oficial ${preset.website})` : preset.label}
                         className={`p-1.5 rounded-md flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                           isSelected 
-                            ? 'bg-blue-600/20 border-2 border-blue-500 shadow-xs' 
+                            ? 'bg-[var(--accent-info-soft)] border-2 border-[var(--accent-info)] shadow-xs' 
                             : 'hover:bg-[var(--bg-surface)] border border-transparent hover:border-[var(--border-color)]'
                         }`}
                       >
@@ -852,7 +1159,7 @@ export default function InstitutionsManager({
                       setCustomIconUrl(e.target.value);
                       if (e.target.value) setIcone(e.target.value);
                     }}
-                    className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 transition-colors font-normal"
+                    className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary-fg)] transition-colors font-normal"
                   />
                 </div>
               </div>
@@ -911,10 +1218,10 @@ export default function InstitutionsManager({
 
           {/* SEÇÃO DE CONTAS DA INSTITUIÇÃO (CRIAÇÃO MULTI-CONTA OU GESTÃO INLINE NA EDIÇÃO) */}
           {!editingId ? (
-            <div className="border border-blue-500/25 bg-blue-500/5 rounded-lg p-3 space-y-2.5 mt-2.5">
+            <div className="border border-[var(--accent-info)]/25 bg-[var(--accent-info-soft)] rounded-lg p-3 space-y-2.5 mt-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <CreditCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                  <CreditCard className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
                   <span className="text-xs font-medium text-[var(--text-main)]">
                     Contas da Instituição * ({draftAccounts.length})
                   </span>
@@ -924,7 +1231,7 @@ export default function InstitutionsManager({
                   onClick={() =>
                     setDraftAccounts((prev) => [...prev, makeDraftAccount(prev.length, false)])
                   }
-                  className="h-8 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
+                  className="h-8 px-2.5 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Adicionar Conta</span>
@@ -943,7 +1250,7 @@ export default function InstitutionsManager({
                           Conta #{idx + 1}
                         </span>
                         {draft.is_padrao ? (
-                          <span className="text-[9px] font-medium px-2 py-0.5 rounded bg-blue-500/15 text-blue-500 border border-blue-500/30">
+                          <span className="text-[9px] font-medium px-2 py-0.5 rounded bg-[var(--accent-info-soft)] text-[var(--accent-info)] border border-[var(--accent-info)]/30">
                             Padrão
                           </span>
                         ) : (
@@ -957,7 +1264,7 @@ export default function InstitutionsManager({
                                 }))
                               )
                             }
-                            className="text-[10px] text-blue-500 hover:underline cursor-pointer"
+                            className="text-[10px] text-[var(--accent-info)] hover:underline cursor-pointer"
                           >
                             Definir padrão
                           </button>
@@ -976,7 +1283,7 @@ export default function InstitutionsManager({
                               return next;
                             })
                           }
-                          className="text-[10px] text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer"
+                          className="text-[10px] text-[var(--accent-destructive)] hover:opacity-80 flex items-center gap-1 cursor-pointer"
                           title="Remover esta conta"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -1001,7 +1308,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                           required
                         />
                       </div>
@@ -1020,7 +1327,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                     </div>
@@ -1028,19 +1335,18 @@ export default function InstitutionsManager({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[10px] font-medium text-[var(--text-muted)] mb-1">
-                          Data de Abertura
+                          Data / Hora de Abertura
                         </label>
-                        <input
-                          type="date"
+                        <DateTimeInput
                           value={draft.data_abertura}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setDraftAccounts((prev) =>
                               prev.map((item) =>
-                                item.tempId === draft.tempId ? { ...item, data_abertura: e.target.value } : item
+                                item.tempId === draft.tempId ? { ...item, data_abertura: val } : item
                               )
                             )
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono tabular-nums text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                       <div>
@@ -1058,7 +1364,7 @@ export default function InstitutionsManager({
                               )
                             )
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                     </div>
@@ -1078,7 +1384,7 @@ export default function InstitutionsManager({
                             )
                           )
                         }
-                        className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                        className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                       />
                     </div>
                   </div>
@@ -1091,10 +1397,10 @@ export default function InstitutionsManager({
             if (!editingInst) return null;
 
             return (
-              <div className="border border-blue-500/25 bg-blue-500/5 rounded-lg p-3 space-y-2.5 mt-3">
+              <div className="border border-[var(--accent-info)]/25 bg-[var(--accent-info-soft)] rounded-lg p-3 space-y-2.5 mt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                    <CreditCard className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
                     <span className="text-xs font-medium text-[var(--text-main)]">
                       Contas ({editingAccounts.length})
                     </span>
@@ -1113,7 +1419,7 @@ export default function InstitutionsManager({
                         is_padrao: editingAccounts.length === 0,
                       })
                     }
-                    className="h-8 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
+                    className="h-8 px-2.5 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nova Conta</span>
@@ -1121,7 +1427,7 @@ export default function InstitutionsManager({
                 </div>
 
                 {accountEditor && accountEditor.institutionId === editingInst.id && accountEditor.source === 'form' && (
-                  <div className="p-2.5 rounded-lg border border-blue-500/35 bg-[var(--bg-surface)] space-y-2">
+                  <div className="p-2.5 rounded-lg border border-[var(--accent-info)]/35 bg-[var(--bg-surface)] space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-medium text-[var(--text-main)]">
                         {accountEditor.id ? 'Editar Conta' : 'Adicionar Nova Conta'}
@@ -1145,7 +1451,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, nome_conta: e.target.value } : null))
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                       <div>
@@ -1157,21 +1463,20 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, codigo_id: e.target.value } : null))
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[10px] text-[var(--text-muted)] mb-1">Data de Abertura</label>
-                        <input
-                          type="date"
+                        <label className="block text-[10px] text-[var(--text-muted)] mb-1">Data / Hora de Abertura</label>
+                        <DateTimeInput
                           value={accountEditor.data_abertura}
-                          onChange={(e) =>
-                            setAccountEditor((prev) => (prev ? { ...prev, data_abertura: e.target.value } : null))
+                          onChange={(val) =>
+                            setAccountEditor((prev) => (prev ? { ...prev, data_abertura: val } : null))
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono tabular-nums text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                       <div>
@@ -1183,7 +1488,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, email: e.target.value } : null))
                           }
-                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                          className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                         />
                       </div>
                     </div>
@@ -1197,7 +1502,7 @@ export default function InstitutionsManager({
                         onChange={(e) =>
                           setAccountEditor((prev) => (prev ? { ...prev, referencia: e.target.value } : null))
                         }
-                        className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                        className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                       />
                     </div>
 
@@ -1209,7 +1514,7 @@ export default function InstitutionsManager({
                           onChange={(e) =>
                             setAccountEditor((prev) => (prev ? { ...prev, is_padrao: e.target.checked } : null))
                           }
-                          className="rounded border-[var(--border-color)] text-blue-600 focus:ring-0"
+                          className="rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] focus:ring-0"
                         />
                         <span>Definir como padrão</span>
                       </label>
@@ -1239,7 +1544,7 @@ export default function InstitutionsManager({
                             });
                             setAccountEditor(null);
                           }}
-                          className="h-8 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
+                          className="h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] text-xs font-medium flex items-center gap-1 cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Salvar</span>
@@ -1259,14 +1564,14 @@ export default function InstitutionsManager({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-medium text-[var(--text-main)] truncate">{acc.nome_conta}</span>
                           {acc.is_padrao && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 border border-blue-500/25">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--accent-info-soft)] text-[var(--accent-info)] border border-[var(--accent-info)]/25">
                               Padrão
                             </span>
                           )}
                         </div>
                         <p className="text-[10px] text-[var(--text-muted)] truncate">
                           {acc.codigo_id ? `ID: ${acc.codigo_id} • ` : ''}
-                          {acc.email || acc.referencia || (acc.data_abertura ? `Abertura: ${formatDateDDMMAA(acc.data_abertura)}` : 'Sem detalhes adicionais')}
+                          {acc.email || acc.referencia || (acc.data_abertura ? `Abertura: ${formatDateTimeDDMMAAHHMM(acc.data_abertura)}` : 'Sem detalhes adicionais')}
                         </p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -1294,7 +1599,7 @@ export default function InstitutionsManager({
                           type="button"
                           onClick={() => onDeleteAccount(editingInst.id, acc.id)}
                           disabled={editingAccounts.length <= 1}
-                          className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--accent-destructive)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           title={editingAccounts.length <= 1 ? 'Toda instituição precisa de pelo menos 1 conta' : 'Excluir conta'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1308,18 +1613,88 @@ export default function InstitutionsManager({
           })()}
 
           {/* SEÇÃO DE CREDENCIAIS DE API */}
-          <div className="border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] rounded-lg p-3 space-y-2.5 mt-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-3.5 h-3.5 text-blue-500" />
-                <span className="text-xs font-medium text-[var(--text-main)]">
-                  Chaves de API
+          <div
+            ref={apiKeysSectionRef}
+            className={`border bg-[var(--bg-surface-subtle)] rounded-lg p-3 space-y-2.5 mt-3 transition-all ${
+              highlightedApiKeys
+                ? 'border-[var(--accent-info)] ring-2 ring-[var(--accent-info)]/40'
+                : 'border-[var(--border-color)]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <KeyRound className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
+                <span className="text-xs font-medium text-[var(--text-main)] truncate">
+                  {editingId && nome.trim() ? `Chaves de API · ${nome.trim()}` : 'Chaves de API'}
                 </span>
+                {nome.trim() && formProfile.apiSupported && (
+                  <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
+                    {formProfile.apiVersion !== '-' ? `(${formProfile.apiVersion})` : ''}
+                  </span>
+                )}
               </div>
-              <span className="text-[10px] font-medium text-[var(--text-muted)]">
+              <span className="text-[10px] font-medium text-[var(--text-muted)] shrink-0">
                 Somente Leitura
               </span>
             </div>
+
+            {decryptWarningInst && decryptWarningInst.id === editingId && (
+              <div className="rounded-md border border-[var(--accent-warn)]/30 bg-[var(--accent-warn-soft)] p-2 text-[10px] text-[var(--accent-warn)] space-y-1.5 leading-relaxed">
+                <p>
+                  As chaves anteriores não puderam ser descriptografadas com a senha mestre atual. Digite novas chaves abaixo para substituí-las ao salvar (ou deixe em branco para manter as anteriores inalteradas).
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = decryptWarningInst;
+                      clearSessionPassword();
+                      refreshVaultFlags();
+                      handleEditClick(target, { focusApiKeys: true });
+                    }}
+                    className="h-6 px-2 rounded border border-[var(--accent-warn)]/35 bg-[var(--accent-warn-soft)] hover:opacity-90 text-[10px] font-medium cursor-pointer"
+                  >
+                    Tentar outra senha
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDecryptWarningInst(null);
+                      setApiKey('');
+                      setApiSecret('');
+                      setPassphrase('');
+                      showNotification('As chaves antigas serão removidas ao clicar em Salvar.', 'info');
+                    }}
+                    className="h-6 px-2 rounded border border-[var(--accent-destructive)]/30 bg-[var(--accent-destructive-soft)] hover:opacity-90 text-[var(--accent-destructive)] text-[10px] font-medium cursor-pointer"
+                  >
+                    Remover chaves salvas
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Aviso contextual da corretora detectada */}
+            {nome.trim() && (
+              formProfile.key === 'quantfury' ? (
+                <p className="text-[10px] text-[var(--accent-info)] bg-[var(--accent-info-soft)] border border-[var(--accent-info)]/25 rounded-md px-2 py-1.5 leading-relaxed">
+                  A Quantfury não possui API REST pública. Use o botão <strong>Importar Relatório PDF</strong> abaixo.
+                </p>
+              ) : !formProfile.apiSupported ? (
+                <p className="text-[10px] text-[var(--text-muted)] bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2 py-1.5 leading-relaxed">
+                  Leitura automática via API ainda não suportada para "{nome.trim()}". Integradas: Bitget, Gate.io, OKX, MEXC, KuCoin, BingX, Binance, Binance.US e Bybit.
+                </p>
+              ) : formDiagEntry?.status === 'geo_blocked' ? (
+                <p className="text-[10px] text-[var(--accent-warn)] bg-[var(--accent-warn-soft)] border border-[var(--accent-warn)]/25 rounded-md px-2 py-1.5 leading-relaxed">
+                  <strong>Bloqueio regional ({diagnostics?.country || 'servidor'}):</strong> a {formProfile.label} recusa conexões vindas deste servidor (HTTP {formDiagEntry.httpStatus}), mesmo com chaves válidas.
+                  {formProfile.key === 'binance' ? ' Use CSV ou rode localmente (para conta americana, use "Binance.US").' : ' Use CSV ou rode localmente.'}
+                </p>
+              ) : (
+                <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                  {formProfile.recommendedPermissions}
+                  {ambiente === 'Testnet' && formProfile.demoHint ? ` ${formProfile.demoHint}` : ''}
+                </p>
+              )
+            )}
 
             {/* Campo API Key */}
             <div>
@@ -1327,11 +1702,18 @@ export default function InstitutionsManager({
                 API Key
               </label>
               <input
+                ref={apiKeyInputRef}
                 type="text"
+                autoComplete="off"
+                spellCheck={false}
                 placeholder="Chave pública..."
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setFormTestResult(null);
+                  setLastTestedSignature('');
+                }}
+                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] placeholder:text-[var(--text-muted)]"
               />
             </div>
 
@@ -1343,10 +1725,16 @@ export default function InstitutionsManager({
               <div className="relative">
                 <input
                   type={showSecret ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  spellCheck={false}
                   placeholder="Chave privada..."
                   value={apiSecret}
-                  onChange={(e) => setApiSecret(e.target.value)}
-                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
+                  onChange={(e) => {
+                    setApiSecret(e.target.value);
+                    setFormTestResult(null);
+                    setLastTestedSignature('');
+                  }}
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] placeholder:text-[var(--text-muted)]"
                 />
                 <button
                   type="button"
@@ -1363,7 +1751,7 @@ export default function InstitutionsManager({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[10px] font-medium text-[var(--text-muted)]">
-                  Passphrase {isPassphraseRequired && <span className="text-amber-500 font-normal">*</span>}
+                  Passphrase {isPassphraseRequired && <span className="text-[var(--accent-warn)] font-normal">* obrigatória</span>}
                 </label>
                 <span className="text-[9px] text-[var(--text-subtle)]">
                   OKX, KuCoin, Bitget
@@ -1372,10 +1760,16 @@ export default function InstitutionsManager({
               <div className="relative">
                 <input
                   type={showPassphrase ? 'text' : 'password'}
-                  placeholder="Senha da chave..."
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  placeholder={isPassphraseRequired ? 'Senha criada para a API (não a de login)...' : 'Opcional (apenas OKX, KuCoin, Bitget)...'}
                   value={passphrase}
-                  onChange={(e) => setPassphrase(e.target.value)}
-                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500 placeholder:text-[var(--text-muted)]"
+                  onChange={(e) => {
+                    setPassphrase(e.target.value);
+                    setFormTestResult(null);
+                    setLastTestedSignature('');
+                  }}
+                  className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] placeholder:text-[var(--text-muted)]"
                 />
                 <button
                   type="button"
@@ -1399,8 +1793,12 @@ export default function InstitutionsManager({
                     type="radio"
                     name="ambiente"
                     checked={ambiente === 'Mainnet'}
-                    onChange={() => setAmbiente('Mainnet')}
-                    className="text-blue-600 focus:ring-0"
+                    onChange={() => {
+                      setAmbiente('Mainnet');
+                      setFormTestResult(null);
+                      setLastTestedSignature('');
+                    }}
+                    className="accent-[#1D4ED8] dark:accent-[#7BB2FF] focus:ring-0"
                   />
                   <span>Mainnet</span>
                 </label>
@@ -1409,10 +1807,14 @@ export default function InstitutionsManager({
                     type="radio"
                     name="ambiente"
                     checked={ambiente === 'Testnet'}
-                    onChange={() => setAmbiente('Testnet')}
-                    className="text-blue-600 focus:ring-0"
+                    onChange={() => {
+                      setAmbiente('Testnet');
+                      setFormTestResult(null);
+                      setLastTestedSignature('');
+                    }}
+                    className="accent-[#1D4ED8] dark:accent-[#7BB2FF] focus:ring-0"
                   />
-                  <span>Testnet</span>
+                  <span>Testnet / Demo</span>
                 </label>
               </div>
             </div>
@@ -1421,26 +1823,49 @@ export default function InstitutionsManager({
             {formTestResult && (
               <div className={`p-2.5 rounded-md border text-xs flex items-start gap-2 ${
                 formTestResult.success
-                  ? 'bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400'
-                  : 'bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400'
+                  ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/25 text-[var(--accent-info)]'
+                  : 'bg-[var(--accent-destructive-soft)] border-[var(--accent-destructive)]/25 text-[var(--accent-destructive)]'
               }`}>
                 {formTestResult.success ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-info)]" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-destructive)]" />
                 )}
-                <div className="flex-1 space-y-0.5">
-                  <p className="font-normal">{formTestResult.message}</p>
-                  {formTestResult.latencyMs > 0 && (
-                    <p className="text-[10px] opacity-80">Latência: {formTestResult.latencyMs}ms</p>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <p className="font-medium">{formTestResult.message}</p>
+                  {(formTestResult.accountType || formTestResult.latencyMs > 0) && (
+                    <p className="text-[10px] opacity-85 font-mono">
+                      {[formTestResult.accountType, formTestResult.latencyMs > 0 ? `${formTestResult.latencyMs}ms` : ''].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {formTestResult.permissions.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {formTestResult.permissions.map((perm) => (
+                        <span key={perm} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[var(--accent-info-soft)] border border-[var(--accent-info)]/25">
+                          {perm}
+                        </span>
+                      ))}
+                    </div>
                   )}
                   {formTestResult.errorDetail && (
-                    <p className="text-[10px] text-rose-400">{formTestResult.errorDetail}</p>
+                    <p className="text-[10px] text-[var(--accent-destructive)] leading-relaxed">{formTestResult.errorDetail}</p>
                   )}
                   {formTestResult.guidanceSolution && (
-                    <div className="mt-1.5 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] text-amber-700 dark:text-amber-300 font-sans leading-relaxed">
-                      <span className="font-normal block mb-0.5 text-amber-600 dark:text-amber-400">Como Resolver:</span>
-                      {formTestResult.guidanceSolution}
+                    <div className="mt-1 p-2 rounded bg-[var(--accent-warn-soft)] border border-[var(--accent-warn)]/25 text-[10px] text-[var(--accent-warn)] font-sans leading-relaxed space-y-1">
+                      <span className="font-medium block text-[var(--accent-warn)]">
+                        {formTestResult.success ? 'Recomendação:' : 'Como resolver:'}
+                      </span>
+                      <p>{formTestResult.guidanceSolution}</p>
+                      {formTestResult.isIpError && diagnostics?.outboundIp && (
+                        <button
+                          type="button"
+                          onClick={handleCopyServerIp}
+                          className="h-6 px-2 rounded border border-[var(--accent-warn)]/30 bg-[var(--accent-warn-soft)] hover:opacity-90 text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>{copiedServerIp ? 'Copiado' : `Copiar IP ${diagnostics.outboundIp}`}</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1452,18 +1877,18 @@ export default function InstitutionsManager({
               <button
                 type="button"
                 onClick={handleTestFormConnection}
-                disabled={testingFormConnection || !apiKey.trim() || !apiSecret.trim()}
+                disabled={testingFormConnection || !cleanApiToken(apiKey) || !cleanApiToken(apiSecret)}
                 className="w-full h-8 px-3 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 text-[var(--text-main)] text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 {testingFormConnection ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Testando...
+                    Autenticando na corretora...
                   </>
                 ) : (
                   <>
-                    <RefreshCw className="w-3.5 h-3.5 text-blue-500" />
-                    Testar Conexão
+                    <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-info)]" />
+                    Testar Conexão Real
                   </>
                 )}
               </button>
@@ -1472,15 +1897,15 @@ export default function InstitutionsManager({
 
           {/* IMPORTAÇÃO DE RELATÓRIO QUANTFURY (PDF) NO CADASTRO DA INSTITUIÇÃO */}
           {nome.toLowerCase().includes('quantfury') && (
-            <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-3 space-y-2 mt-2.5">
+            <div className="border border-[var(--accent-info)]/30 bg-[var(--accent-info-soft)] rounded-lg p-3 space-y-2 mt-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
                   <span className="text-xs font-medium text-[var(--text-main)]">
                     Relatório de Trading (PDF)
                   </span>
                 </div>
-                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--accent-info-soft)] text-[var(--accent-info)] border border-[var(--accent-info)]/25">
                   Hold • UTC-3
                 </span>
               </div>
@@ -1490,7 +1915,7 @@ export default function InstitutionsManager({
               <button
                 type="button"
                 onClick={() => handleOpenQuantfuryPdfModal(nome.trim() || 'Quantfury')}
-                className="w-full h-8 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                className="w-full h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <FileUp className="w-3.5 h-3.5" />
                 <span>Importar Relatório PDF</span>
@@ -1511,10 +1936,16 @@ export default function InstitutionsManager({
             )}
             <button
               type="submit"
-              className="flex-1 h-8 bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal rounded-md cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+              disabled={savingForm}
+              className="flex-1 h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 text-[var(--accent-primary-text)] text-xs font-normal rounded-md cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
               id="btn-save-institution"
             >
-              {editingId ? (
+              {savingForm ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Salvando...
+                </>
+              ) : editingId ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
                   Salvar
@@ -1560,7 +1991,7 @@ export default function InstitutionsManager({
                   key={inst.id}
                   className={`rounded-lg border transition-colors p-3 space-y-2 ${
                     editingId === inst.id || isAccountsOpen
-                      ? 'border-blue-500/40 bg-blue-500/5'
+                      ? 'border-[var(--accent-info)]/40 bg-[var(--accent-info-soft)]'
                       : 'border-[var(--border-color)] bg-[var(--bg-surface-subtle)]/30 hover:bg-[var(--bg-surface-subtle)]/55'
                   }`}
                 >
@@ -1603,35 +2034,69 @@ export default function InstitutionsManager({
 
                     {/* Status da API / Relatório */}
                     <div className="shrink-0 text-left sm:text-right">
-                      {hasApi ? (
-                        <div className="space-y-0.5">
-                          <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-emerald-400">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            <span>API Conectada</span>
+                      {(() => {
+                        const instProfile = getExchangeProfile(inst.nome);
+                        const instDiag = instProfile.diagnosticId
+                          ? diagnostics?.exchanges.find((e) => e.id === instProfile.diagnosticId)
+                          : undefined;
+                        if (hasApi) {
+                          const isVerified = inst.status_conexao === 'Conectado';
+                          const isError = inst.status_conexao === 'Erro';
+                          return (
+                            <div className="space-y-0.5">
+                              <div
+                                className={`inline-flex items-center gap-1.5 text-[10px] font-medium ${
+                                  isVerified ? 'text-[var(--accent-info)]' : isError ? 'text-[var(--accent-destructive)]' : 'text-[var(--accent-warn)]'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    isVerified ? 'bg-[var(--accent-info)]' : isError ? 'bg-[var(--accent-destructive)]' : 'bg-[var(--accent-warn)]'
+                                  }`}
+                                />
+                                <span>
+                                  {isVerified ? 'API Conectada' : isError ? 'Erro na API' : 'Aguardando teste'}
+                                </span>
+                              </div>
+                              <p className="text-[9px] text-[var(--text-muted)] font-mono">
+                                {instDiag?.status === 'geo_blocked'
+                                  ? `Bloqueio regional (${diagnostics?.country || 'US'})`
+                                  : inst.ultimo_sync
+                                  ? `Sync: ${formatDateTimeDDMMAAHHMM(inst.ultimo_sync)}`
+                                  : instProfile.apiSupported
+                                  ? `${instProfile.label} ${instProfile.apiVersion}`
+                                  : 'Sem API integrada'}
+                              </p>
+                            </div>
+                          );
+                        }
+                        if (isQuantfury) {
+                          return (
+                            <div className="space-y-0.5">
+                              <span className="text-[10px] font-medium text-[var(--accent-info)] block">
+                                Relatório PDF
+                              </span>
+                              <p className="text-[9px] text-[var(--text-muted)]">
+                                {getExistingHoldCountForExchange(inst.nome)} lançamentos no Hold
+                              </p>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-medium text-[var(--text-subtle)] block">
+                              {instProfile.apiSupported ? 'Sem API' : 'Manual / CSV'}
+                            </span>
+                            <p className={`text-[9px] ${instDiag?.status === 'geo_blocked' ? 'text-[var(--accent-warn)]' : 'text-[var(--text-muted)]'}`}>
+                              {instDiag?.status === 'geo_blocked'
+                                ? `Bloqueio regional (${diagnostics?.country || 'US'})`
+                                : instProfile.apiSupported
+                                ? 'Editar para configurar'
+                                : 'Sem API integrada'}
+                            </p>
                           </div>
-                          <p className="text-[9px] text-[var(--text-muted)] font-mono uppercase tracking-wider">
-                            Spot • Futuros • Funding
-                          </p>
-                        </div>
-                      ) : isQuantfury ? (
-                        <div className="space-y-0.5">
-                          <span className="text-[10px] font-medium text-emerald-500 block">
-                            Relatório PDF
-                          </span>
-                          <p className="text-[9px] text-[var(--text-muted)]">
-                            {getExistingHoldCountForExchange(inst.nome)} lançamentos no Hold
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-0.5">
-                          <span className="text-[10px] font-medium text-[var(--text-subtle)] block">
-                            Sem API
-                          </span>
-                          <p className="text-[9px] text-[var(--text-muted)]">
-                            Editar para configurar
-                          </p>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -1653,7 +2118,7 @@ export default function InstitutionsManager({
                         }}
                         className={`h-8 px-2.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 border ${
                           isAccountsOpen
-                            ? 'bg-blue-600 text-white border-blue-600'
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] border-[var(--accent-primary)]'
                             : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-main)] border-[var(--border-color)]'
                         }`}
                         title="Visualizar e editar contas desta instituição"
@@ -1677,7 +2142,7 @@ export default function InstitutionsManager({
                             is_padrao: accounts.length === 0,
                           });
                         }}
-                        className="h-8 px-2.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1 border border-blue-500/35 bg-blue-500/10 text-blue-500 hover:bg-blue-500/20"
+                        className="h-8 px-2.5 rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1 border border-[var(--accent-info)]/35 bg-[var(--accent-info-soft)] text-[var(--accent-info)] hover:opacity-90"
                         title="Criar uma nova conta ou subconta nesta instituição"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -1690,7 +2155,7 @@ export default function InstitutionsManager({
                         <button
                           type="button"
                           onClick={() => handleOpenQuantfuryPdfModal(inst.nome)}
-                          className="h-8 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                          className="h-8 px-2.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                           title="Importar Relatório do histórico de trading da Quantfury (PDF) para Hold"
                         >
                           <FileUp className="w-3.5 h-3.5" />
@@ -1700,7 +2165,7 @@ export default function InstitutionsManager({
                         <button
                           type="button"
                           onClick={() => handleOpenSyncModal(inst)}
-                          className="h-8 px-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                          className="h-8 px-2.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] rounded-md text-xs font-normal transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                           title="Escolher contas e importar dados"
                         >
                           <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -1711,17 +2176,26 @@ export default function InstitutionsManager({
                       <button
                         type="button"
                         onClick={() => handleEditClick(inst)}
-                        className="h-8 px-2.5 text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] rounded-md transition-colors cursor-pointer flex items-center gap-1 text-xs"
+                        disabled={loadingEditId === inst.id}
+                        className={`h-8 px-2.5 border rounded-md transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1 text-xs ${
+                          editingId === inst.id
+                            ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/40 text-[var(--accent-info)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border-[var(--border-color)]'
+                        }`}
                         title="Editar Chaves de API e Dados da Instituição"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Editar</span>
+                        {loadingEditId === inst.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Edit3 className="w-3.5 h-3.5" />
+                        )}
+                        <span>{editingId === inst.id ? 'Editando' : 'Editar'}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => onDeleteInstitution(inst.id)}
-                        className="h-8 w-8 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 bg-[var(--bg-surface)] hover:bg-rose-500/10 border border-[var(--border-color)] hover:border-rose-500/30 rounded-md transition-colors cursor-pointer text-xs"
+                        className="h-8 w-8 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-destructive)] bg-[var(--bg-surface)] hover:bg-[var(--accent-destructive-soft)] border border-[var(--border-color)] hover:border-[var(--accent-destructive)]/30 rounded-md transition-colors cursor-pointer text-xs"
                         title="Excluir Instituição"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1731,10 +2205,10 @@ export default function InstitutionsManager({
 
                   {/* SUB-PAINEL EXPANSÍVEL: GERENCIAMENTO DE MÚLTIPLAS CONTAS */}
                   {isAccountsOpen && (
-                    <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3 space-y-2.5 border-l-2 border-l-blue-500">
+                    <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl p-3 space-y-2.5 border-l-2 border-l-[var(--accent-info)]">
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
                         <div className="flex items-center gap-2">
-                          <Layers className="w-3.5 h-3.5 text-blue-500" />
+                          <Layers className="w-3.5 h-3.5 text-[var(--accent-info)]" />
                           <span className="text-xs font-medium text-[var(--text-main)]">
                             Contas de {inst.nome}
                           </span>
@@ -1756,7 +2230,7 @@ export default function InstitutionsManager({
                               is_padrao: accounts.length === 0,
                             })
                           }
-                          className="h-8 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-8 px-2.5 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] text-xs font-normal flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Nova Conta</span>
@@ -1765,7 +2239,7 @@ export default function InstitutionsManager({
 
                       {/* FORMULÁRIO INLINE DE CRIAR / EDITAR CONTA */}
                       {accountEditor && accountEditor.institutionId === inst.id && accountEditor.source === 'list' && (
-                        <div className="p-3 rounded-lg border border-blue-500/30 bg-blue-500/5 space-y-2.5">
+                        <div className="p-3 rounded-lg border border-[var(--accent-info)]/30 bg-[var(--accent-info-soft)] space-y-2.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-medium text-[var(--text-main)]">
                               {accountEditor.id ? 'Editar Conta' : 'Adicionar Nova Conta'}
@@ -1789,7 +2263,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, nome_conta: e.target.value } : null)
                                 }
-                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                               />
                             </div>
                             <div>
@@ -1801,18 +2275,17 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, codigo_id: e.target.value } : null)
                                 }
-                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] text-[var(--text-muted)] mb-1">Data de Abertura</label>
-                              <input
-                                type="date"
+                              <label className="block text-[10px] text-[var(--text-muted)] mb-1">Data / Hora de Abertura</label>
+                              <DateTimeInput
                                 value={accountEditor.data_abertura}
-                                onChange={(e) =>
-                                  setAccountEditor((prev) => prev ? { ...prev, data_abertura: e.target.value } : null)
+                                onChange={(val) =>
+                                  setAccountEditor((prev) => prev ? { ...prev, data_abertura: val } : null)
                                 }
-                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs font-mono text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md pl-2.5 pr-8 text-xs font-mono tabular-nums text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                               />
                             </div>
                           </div>
@@ -1827,7 +2300,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, email: e.target.value } : null)
                                 }
-                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                               />
                             </div>
                             <div>
@@ -1839,7 +2312,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, referencia: e.target.value } : null)
                                 }
-                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-blue-500"
+                                className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)]"
                               />
                             </div>
                           </div>
@@ -1852,7 +2325,7 @@ export default function InstitutionsManager({
                                 onChange={(e) =>
                                   setAccountEditor((prev) => prev ? { ...prev, is_padrao: e.target.checked } : null)
                                 }
-                                className="rounded border-[var(--border-color)] text-blue-600 focus:ring-0"
+                                className="rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] focus:ring-0"
                               />
                               <span>Definir como conta padrão</span>
                             </label>
@@ -1883,7 +2356,7 @@ export default function InstitutionsManager({
                                   });
                                   setAccountEditor(null);
                                 }}
-                                className="h-8 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
+                                className="h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] text-xs font-medium flex items-center gap-1 cursor-pointer"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 <span>Salvar</span>
@@ -1917,7 +2390,7 @@ export default function InstitutionsManager({
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-xs font-medium text-[var(--text-main)]">{acc.nome_conta}</span>
                                   {acc.is_padrao && (
-                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 border border-blue-500/25">
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--accent-info-soft)] text-[var(--accent-info)] border border-[var(--accent-info)]/25">
                                       Padrão
                                     </span>
                                   )}
@@ -1932,7 +2405,7 @@ export default function InstitutionsManager({
                                     ID: {acc.codigo_id || '—'}
                                   </span>
                                   <span>
-                                    Abertura: {acc.data_abertura ? formatDateDDMMAA(acc.data_abertura) : '—'}
+                                    Abertura: {acc.data_abertura ? formatDateTimeDDMMAAHHMM(acc.data_abertura) : '—'}
                                   </span>
                                   {acc.email && (
                                     <span className="inline-flex items-center gap-1">
@@ -1965,7 +2438,7 @@ export default function InstitutionsManager({
                                       is_padrao: Boolean(acc.is_padrao),
                                     })
                                   }
-                                  className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-blue-500/50 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-[var(--accent-info)]/50 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center gap-1 cursor-pointer transition-colors"
                                   title="Editar conta"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
@@ -1975,7 +2448,7 @@ export default function InstitutionsManager({
                                   type="button"
                                   onClick={() => onDeleteAccount(inst.id, acc.id)}
                                   disabled={accounts.length <= 1}
-                                  className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-rose-500/50 hover:text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs text-[var(--text-muted)] flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="h-8 px-2.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] hover:border-[var(--accent-destructive)]/50 hover:text-[var(--accent-destructive)] disabled:opacity-40 disabled:cursor-not-allowed text-xs text-[var(--text-muted)] flex items-center gap-1 cursor-pointer transition-colors"
                                   title={
                                     accounts.length <= 1
                                       ? 'Toda instituição precisa de pelo menos 1 conta'
@@ -2009,7 +2482,18 @@ export default function InstitutionsManager({
           onImportToHoldDesk={onImportToHoldDesk}
           onNavigateTab={onNavigateTab}
           showNotification={showNotification}
-          onEditInstitution={handleEditClick}
+          onEditInstitution={(inst) => handleEditClick(inst, { focusApiKeys: true })}
+          outboundIp={diagnostics?.outboundIp || null}
+          onConnectionStatusChange={(status, syncedAt) => {
+            onUpdateInstitution(
+              syncModalInstitution.id,
+              {
+                status_conexao: status,
+                ...(syncedAt ? { ultimo_sync: syncedAt } : {}),
+              },
+              { silent: true }
+            );
+          }}
         />
       )}
 
@@ -2046,8 +2530,8 @@ export default function InstitutionsManager({
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-color)]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
-                  <FileText className="w-4 h-4 text-emerald-500" />
+                <div className="w-8 h-8 rounded-lg bg-[var(--accent-info-soft)] border border-[var(--accent-info)]/30 flex items-center justify-center">
+                  <FileText className="w-4 h-4 text-[var(--accent-info)]" />
                 </div>
                 <div>
                   <h4 className="text-sm font-medium text-[var(--text-main)]">
@@ -2083,7 +2567,7 @@ export default function InstitutionsManager({
                     <select
                       value={quantfuryTargetAccountId}
                       onChange={(e) => setQuantfuryTargetAccountId(e.target.value)}
-                      className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-emerald-500 cursor-pointer"
+                      className="w-full h-8 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-md px-2.5 text-xs text-[var(--text-main)] focus:outline-none focus:border-[var(--accent-primary-fg)] cursor-pointer"
                     >
                       {qfAccounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
@@ -2095,7 +2579,7 @@ export default function InstitutionsManager({
                 );
               })()}
 
-              <label className="block border border-dashed border-[var(--border-color)] hover:border-emerald-500/60 bg-[var(--bg-surface-subtle)]/60 rounded-xl p-5 text-center cursor-pointer transition-colors">
+              <label className="block border border-dashed border-[var(--border-color)] hover:border-[var(--accent-info)]/60 bg-[var(--bg-surface-subtle)]/60 rounded-xl p-5 text-center cursor-pointer transition-colors">
                 <input
                   type="file"
                   accept=".pdf,application/pdf"
@@ -2105,7 +2589,7 @@ export default function InstitutionsManager({
                 />
                 {quantfuryUploading ? (
                   <div className="flex flex-col items-center gap-2 py-2">
-                    <Loader2 className="w-6 h-6 text-emerald-500 animate-spin" />
+                    <Loader2 className="w-6 h-6 text-[var(--accent-info)] animate-spin" />
                     <span className="text-xs font-medium text-[var(--text-main)]">
                       Processando {quantfuryFileName || 'PDF'}...
                     </span>
@@ -2115,7 +2599,7 @@ export default function InstitutionsManager({
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-1.5">
-                    <FileUp className="w-6 h-6 text-emerald-500" />
+                    <FileUp className="w-6 h-6 text-[var(--accent-info)]" />
                     <span className="text-xs font-medium text-[var(--text-main)]">
                       {quantfuryFileName
                         ? `Arquivo selecionado: ${quantfuryFileName}`
@@ -2129,7 +2613,7 @@ export default function InstitutionsManager({
               </label>
 
               {quantfuryError && (
-                <div className="p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 flex items-start gap-2">
+                <div className="p-3 rounded-lg border border-[var(--accent-destructive)]/30 bg-[var(--accent-destructive-soft)] text-[var(--accent-destructive)] flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span className="text-xs leading-relaxed">{quantfuryError}</span>
                 </div>
@@ -2137,9 +2621,9 @@ export default function InstitutionsManager({
 
               {quantfuryParsed && (
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-2.5">
+                  <div className="p-3.5 rounded-xl border border-[var(--accent-info)]/30 bg-[var(--accent-info-soft)] space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[var(--accent-info)]">
                         Resumo do Relatório
                       </span>
                       {quantfuryParsed.summary.periodLabel && (
@@ -2173,8 +2657,8 @@ export default function InstitutionsManager({
                         <span
                           className={`text-sm font-semibold tabular-nums ${
                             quantfuryParsed.summary.realizedPnlTotal >= 0
-                              ? 'text-emerald-500'
-                              : 'text-rose-500'
+                              ? 'text-[var(--color-long)]'
+                              : 'text-[var(--color-short)]'
                           }`}
                         >
                           {quantfuryParsed.summary.realizedPnlTotal >= 0 ? '+' : '-'}$
@@ -2196,7 +2680,7 @@ export default function InstitutionsManager({
                         type="checkbox"
                         checked={quantfuryReplaceExisting}
                         onChange={(e) => setQuantfuryReplaceExisting(e.target.checked)}
-                        className="mt-0.5 rounded border-[var(--border-color)] text-emerald-600 focus:ring-0"
+                        className="mt-0.5 rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF] focus:ring-0"
                       />
                       <span className="text-[11px] text-[var(--text-main)] leading-relaxed">
                         Substituir lançamentos anteriores da <strong>{quantfuryTargetExchange}</strong> no Hold (
@@ -2221,7 +2705,7 @@ export default function InstitutionsManager({
                 type="button"
                 disabled={!quantfuryParsed || quantfuryUploading}
                 onClick={handleConfirmQuantfuryImport}
-                className="h-8 px-3.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium cursor-pointer flex items-center gap-1.5 shadow-xs"
+                className="h-8 px-3.5 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 text-[var(--accent-primary-text)] text-xs font-medium cursor-pointer flex items-center gap-1.5 shadow-xs"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Importar para Hold</span>

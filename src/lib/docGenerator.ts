@@ -706,7 +706,7 @@ export function buildTechnicalDoc(): Document {
         ['src/components/InstitutionIcon.tsx', 'Biblioteca de ícones pré-definidos de corretoras/wallets e detecção automática pelo nome (detectIconFromName).'],
         ['src/components/DBBlueprint.tsx', 'Visualizador do Schema SQL PostgreSQL/Supabase com botão de cópia e árvore sugerida para exportação Next.js.'],
         ['src/lib/priceUpdater.ts', 'Serviço de busca de cotações 24h em tempo real (Binance Vision -> Bitget Spot -> Coinbase Spot).'],
-        ['src/lib/dateFormat.ts', 'Formatadores universais padronizados: formatDateDDMMAA (dd/mm/aa), formatDateTimeDDMMAAHHMM (dd/mm/aa hh:mm) e getLocalDateTimeInputValue.'],
+        ['src/lib/dateFormat.ts', 'Formatadores e parsers universais padronizados em 24h: formatDateTimeDDMMAAHHMM (dd/mm/aa hh:mm), parseDateTimeDDMMAAHHMM, formatDateTimeInputMask e getLocalDateTimeInputValue.'],
         ['src/lib/cryptoStorage.ts', 'Módulo Web Crypto API: PBKDF2 (SHA-256, 310.000 iterações) + AES-GCM 256 bits para criptografar api_key, api_secret e passphrase.'],
         ['src/lib/exchangeApi.ts', 'Assinaturas HMAC-SHA256, sincronismo de timestamp Bitget (getBitgetServerTimestamp), tradutor de erros Bitget e busca de saldos/trades.'],
         ['src/lib/brokerApi.ts', 'Metadados de 9 corretoras suportadas (SUPPORTED_BROKERS), endpoints Binance Spot/Futuros/Testnet e adaptadores de sincronização.'],
@@ -736,7 +736,7 @@ export function buildTechnicalDoc(): Document {
     h2('5.2 Convenções Obrigatórias de UX e Armadilhas Resolvidas'),
     bullet([
       { text: 'Datas Padronizadas (src/lib/dateFormat.ts): ', bold: true },
-      { text: 'Todas as datas exibidas na UI devem usar formatDateDDMMAA() (dd/mm/aa) e datas com horário devem usar formatDateTimeDDMMAAHHMM() (dd/mm/aa hh:mm). Evitar parsing direto de strings YYYY-MM-DD via new Date() sem tratamento para não sofrer deslocamento de fuso horário.' },
+      { text: 'Todas as datas e horas exibidas ou editadas na UI devem usar o padrão dd/mm/aa hh:mm (24h) via formatDateTimeDDMMAAHHMM() e o componente DateTimeInput. Evitar parsing direto de strings YYYY-MM-DD via new Date() sem tratamento para não sofrer deslocamento de fuso horário.' },
     ]),
     bullet([
       { text: 'Sem Caixas Falsas em Textos Não Clicáveis: ', bold: true },

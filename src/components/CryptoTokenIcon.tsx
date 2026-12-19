@@ -104,7 +104,7 @@ export default function CryptoTokenIcon({
     <div
       title={title || cleanSymbol}
       style={{ width: `${size}px`, height: `${size}px` }}
-      className={`rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden bg-zinc-800/80 shadow-xs border border-white/10 ${className}`}
+      className={`rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden bg-[var(--bg-surface-subtle)] shadow-xs border border-[var(--border-color)] ${className}`}
     >
       {!isFailed ? (
         <img

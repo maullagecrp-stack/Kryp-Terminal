@@ -103,12 +103,12 @@ export default function MasterPasswordModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
       <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-xl max-w-md w-full p-4 sm:p-5 shadow-2xl space-y-3 font-sans">
         
         {/* Cabeçalho */}
         <div className="flex items-start gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-8 h-8 rounded-lg bg-[var(--accent-info-soft)] text-[var(--accent-info)] flex items-center justify-center shrink-0 mt-0.5">
             {mode === 'set' ? <KeyRound className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
           </div>
           <div>
@@ -126,7 +126,7 @@ export default function MasterPasswordModal({
 
         {/* Mensagem de Erro */}
         {error && (
-          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs">
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--accent-destructive-soft)] border border-[var(--accent-destructive)]/30 text-[var(--accent-destructive)] text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -179,7 +179,7 @@ export default function MasterPasswordModal({
           )}
 
           <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-subtle)] pt-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
             <span>PBKDF2 (SHA-256, 310k iterações) • AES-GCM 256 bits</span>
           </div>
 

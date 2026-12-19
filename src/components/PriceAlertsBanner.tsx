@@ -246,16 +246,16 @@ export default function PriceAlertsBanner({
       >
         <div className="flex items-center gap-2 min-w-0">
           <div className="relative flex items-center justify-center shrink-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping absolute" />
-            <span className="w-2 h-2 rounded-full bg-amber-500 relative" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-warn)] animate-ping absolute" />
+            <span className="w-2 h-2 rounded-full bg-[var(--accent-warn)] relative" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h4 className="text-xs font-normal text-[var(--text-main)] flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <Zap className="w-3.5 h-3.5 text-[var(--accent-warn)] shrink-0" />
                 Alertas de Execução
               </h4>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-normal whitespace-nowrap">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--accent-warn-soft)] text-[var(--accent-warn)] font-normal whitespace-nowrap">
                 {activeAlerts.length} {activeAlerts.length === 1 ? 'gatilho' : 'gatilhos'}
               </span>
             </div>
@@ -279,7 +279,7 @@ export default function PriceAlertsBanner({
             title={soundEnabled ? 'Silenciar alertas sonoros' : 'Ativar alertas sonoros'}
           >
             {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 text-blue-500" />
+              <Volume2 className="w-3.5 h-3.5 text-[var(--accent-info)]" />
             ) : (
               <VolumeX className="w-3.5 h-3.5" />
             )}
@@ -288,7 +288,7 @@ export default function PriceAlertsBanner({
           <button
             type="button"
             onClick={() => onStartExitQueue(activeAlerts.map(alertToExitRequest))}
-            className="h-8 px-2.5 bg-blue-600 hover:bg-blue-500 text-white font-normal text-xs rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="h-8 px-2.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] font-normal text-xs rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             title={
               activeAlerts.length > 1
                 ? 'Abrir fila sequencial na tela Registrar Saída para revisar cada trade em alerta'
@@ -319,7 +319,7 @@ export default function PriceAlertsBanner({
           <button
             type="button"
             onClick={handleDismissAll}
-            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-rose-500 bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
+            className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--accent-destructive)] bg-[var(--bg-surface)] transition-colors cursor-pointer text-xs"
             title="Dispensar todos os alertas"
             aria-label="Dispensar todos os alertas"
           >
@@ -340,8 +340,8 @@ export default function PriceAlertsBanner({
                 key={alert.id}
                 className={`pt-2.5 first:pt-0 flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-lg border transition-all ${
                   isStop
-                    ? 'bg-rose-500/5 hover:bg-rose-500/10 border-rose-500/25'
-                    : 'bg-emerald-500/5 hover:bg-emerald-500/10 border-emerald-500/25'
+                    ? 'bg-[var(--color-short-soft)]/50 hover:bg-[var(--color-short-soft)] border-[var(--color-short)]/30'
+                    : 'bg-[var(--color-long-soft)]/50 hover:bg-[var(--color-long-soft)] border-[var(--color-long)]/30'
                 }`}
               >
                 {/* Alert Left Side: Symbol, Type, Status */}
@@ -349,8 +349,8 @@ export default function PriceAlertsBanner({
                   <div
                     className={`p-2 rounded-lg shrink-0 mt-0.5 ${
                       isStop
-                        ? 'bg-rose-500/20 text-rose-500'
-                        : 'bg-emerald-500/20 text-emerald-500'
+                        ? 'bg-[var(--color-short-soft)] text-[var(--color-short)]'
+                        : 'bg-[var(--color-long-soft)] text-[var(--color-long)]'
                     }`}
                   >
                     {isStop ? (
@@ -368,8 +368,8 @@ export default function PriceAlertsBanner({
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded font-normal uppercase ${
                           alert.tipo_operacao === 'Short'
-                            ? 'bg-purple-500/20 text-purple-400'
-                            : 'bg-blue-500/20 text-blue-400'
+                            ? 'bg-[var(--color-short-soft)] text-[var(--color-short)]'
+                            : 'bg-[var(--color-long-soft)] text-[var(--color-long)]'
                         }`}
                       >
                         {alert.tipo_operacao}
@@ -381,8 +381,8 @@ export default function PriceAlertsBanner({
                       <span
                         className={`text-[11px] font-normal px-2 py-0.5 rounded-full flex items-center gap-1 ${
                           isStop
-                            ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400'
-                            : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                            ? 'bg-[var(--color-short-soft)] text-[var(--color-short)]'
+                            : 'bg-[var(--color-long-soft)] text-[var(--color-long)]'
                         }`}
                       >
                         {isStop ? (
@@ -413,7 +413,7 @@ export default function PriceAlertsBanner({
                         Gatilho {isStop ? 'Stop' : `Alvo ${alert.targetLevel}`}:{' '}
                         <strong
                           className={`tabular-nums ${
-                            isStop ? 'text-rose-500' : 'text-emerald-500'
+                            isStop ? 'text-[var(--color-short)]' : 'text-[var(--color-long)]'
                           }`}
                         >
                           {formatPrice(alert.triggerPrice)}
@@ -443,7 +443,7 @@ export default function PriceAlertsBanner({
                     </span>
                     <span
                       className={`tabular-nums font-normal text-xs ${
-                        isGain ? 'text-emerald-500' : 'text-rose-500'
+                        isGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'
                       }`}
                     >
                       {alert.estimatedPnl >= 0
@@ -459,7 +459,7 @@ export default function PriceAlertsBanner({
                     <button
                       type="button"
                       onClick={() => onOpenSingleExit(alertToExitRequest(alert))}
-                      className="h-8 px-2.5 rounded-md text-xs font-normal text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer shadow-xs flex items-center gap-1 whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md text-xs font-normal text-[var(--accent-primary-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer shadow-xs flex items-center gap-1 whitespace-nowrap"
                       title="Abrir tela Registrar Saída para escolher fechamento total ou parcial"
                     >
                       <Flag className="w-3.5 h-3.5" />

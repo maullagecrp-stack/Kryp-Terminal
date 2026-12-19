@@ -2,11 +2,9 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
   TrendingUp,
   TrendingDown,
-  Plus,
   Download,
   Upload,
   Target,
-  Play,
   CheckCircle2,
   XCircle,
   Trash2,
@@ -458,6 +456,7 @@ export default function App() {
     api_secret?: string;
     passphrase?: string;
     ambiente?: 'Mainnet' | 'Testnet';
+    status_conexao?: 'Conectado' | 'Pendente' | 'Erro' | 'Não configurado';
     contas?: InstituicaoConta[];
     initialAccount?: {
       nome_conta: string;
@@ -501,7 +500,9 @@ export default function App() {
       api_secret: newInst.api_secret,
       passphrase: newInst.passphrase,
       ambiente: newInst.ambiente,
-      status_conexao: newInst.api_key && newInst.api_secret ? 'Conectado' : 'Não configurado',
+      status_conexao:
+        newInst.status_conexao ??
+        (newInst.api_key && newInst.api_secret ? 'Pendente' : 'Não configurado'),
       created_at: createdAt
     };
     setInstitutions(prev => [...prev, created]);
@@ -509,7 +510,11 @@ export default function App() {
   };
 
   // Atualiza instituição com credenciais de API
-  const handleUpdateInstitution = (id: string, updatedData: Partial<Instituicao>) => {
+  const handleUpdateInstitution = (
+    id: string,
+    updatedData: Partial<Instituicao>,
+    options?: { silent?: boolean }
+  ) => {
     if (updatedData.nome) {
       const nameCollision = institutions.some(i => i.id !== id && i.nome.toLowerCase() === updatedData.nome!.toLowerCase());
       if (nameCollision) {
@@ -529,7 +534,9 @@ export default function App() {
       setHolds(prev => prev.map(h => h.exchange === oldNome ? { ...h, exchange: updatedData.nome! } : h));
     }
 
-    showNotification(`Instituição atualizada com sucesso!`, 'success');
+    if (!options?.silent) {
+      showNotification(`Instituição atualizada com sucesso!`, 'success');
+    }
   };
 
   // Salva (cria ou edita) uma conta dentro de uma instituição
@@ -1540,20 +1547,20 @@ export default function App() {
       {notification && (
         <div
           id="toast-notification"
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-medium shadow-xl transition-all duration-300 ${
+          className={`fixed top-4 right-4 z-[70] flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-medium shadow-xl transition-all duration-300 ${
             notification.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-500 backdrop-blur-md'
+              ? 'bg-[var(--accent-info-soft)] border-[var(--accent-info)]/40 text-[var(--accent-info)] backdrop-blur-md'
               : notification.type === 'error'
-              ? 'bg-rose-500/10 border-rose-500/40 text-rose-500 backdrop-blur-md'
-              : 'bg-slate-500/10 border-slate-500/30 text-[var(--text-main)] backdrop-blur-md'
+              ? 'bg-[var(--accent-destructive-soft)] border-[var(--accent-destructive)]/40 text-[var(--accent-destructive)] backdrop-blur-md'
+              : 'bg-[var(--bg-surface-subtle)] border-[var(--border-hover)] text-[var(--text-main)] backdrop-blur-md'
           }`}
         >
           {notification.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--accent-info)] shrink-0" />
           ) : notification.type === 'error' ? (
-            <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            <XCircle className="w-4 h-4 text-[var(--accent-destructive)] shrink-0" />
           ) : (
-            <Info className="w-4 h-4 text-sky-500 shrink-0" />
+            <Info className="w-4 h-4 text-[var(--accent-info)] shrink-0" />
           )}
           <span>{notification.message}</span>
         </div>
@@ -1581,7 +1588,7 @@ export default function App() {
         <div className="w-56 flex flex-col h-full shrink-0">
         <div className="px-3.5 h-12 lg:h-11 border-b border-[var(--border-color)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 bg-blue-600 text-white rounded-md flex items-center justify-center font-bold text-xs shrink-0">
+            <div className="w-6 h-6 bg-[var(--accent-primary)] text-[var(--accent-primary-text)] rounded-md flex items-center justify-center font-bold text-xs shrink-0">
               C
             </div>
             <h1 className="text-sm font-bold tracking-tight text-[var(--text-main)] leading-none whitespace-nowrap">
@@ -1598,9 +1605,9 @@ export default function App() {
               aria-label="Alternar tema"
             >
               {theme === 'dark' ? (
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <Sun className="w-3.5 h-3.5 text-[var(--accent-warn)]" />
               ) : (
-                <Moon className="w-3.5 h-3.5 text-slate-700" />
+                <Moon className="w-3.5 h-3.5 text-[var(--text-main)]" />
               )}
             </button>
 
@@ -1633,7 +1640,7 @@ export default function App() {
             onClick={() => navigateTab('dashboard')}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 min-h-[40px] lg:min-h-0 rounded-lg text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
               activeTab === 'dashboard'
-                ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
             }`}
           >
@@ -1645,7 +1652,7 @@ export default function App() {
             onClick={() => navigateTab('trades')}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 min-h-[40px] lg:min-h-0 rounded-lg text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
               activeTab === 'trades'
-                ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
             }`}
             id="sidebar-btn-trades"
@@ -1658,7 +1665,7 @@ export default function App() {
             onClick={() => navigateTab('hold')}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 min-h-[40px] lg:min-h-0 rounded-lg text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
               activeTab === 'hold'
-                ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
             }`}
             id="sidebar-btn-hold"
@@ -1678,7 +1685,7 @@ export default function App() {
               }}
               className={`w-full flex items-center justify-between px-2.5 py-2 lg:py-1.5 min-h-[40px] lg:min-h-0 rounded-lg text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
                 activeTab === 'instituicoes' || activeTab === 'blueprint' || activeTab === 'dados'
-                  ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                  ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
               }`}
               id="sidebar-btn-configuracoes"
@@ -1700,7 +1707,7 @@ export default function App() {
                   onClick={() => navigateTab('instituicoes')}
                   className={`w-full flex items-center gap-2 px-2 py-2 lg:py-1.5 min-h-[38px] lg:min-h-0 rounded-md text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
                     activeTab === 'instituicoes'
-                      ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                      ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
                   }`}
                   id="sidebar-btn-instituicoes"
@@ -1713,7 +1720,7 @@ export default function App() {
                   onClick={() => navigateTab('dados')}
                   className={`w-full flex items-center gap-2 px-2 py-2 lg:py-1.5 min-h-[38px] lg:min-h-0 rounded-md text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
                     activeTab === 'dados'
-                      ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                      ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
                   }`}
                   id="sidebar-btn-dados"
@@ -1726,7 +1733,7 @@ export default function App() {
                   onClick={() => navigateTab('blueprint')}
                   className={`w-full flex items-center gap-2 px-2 py-2 lg:py-1.5 min-h-[38px] lg:min-h-0 rounded-md text-xs transition-colors text-left cursor-pointer whitespace-nowrap ${
                     activeTab === 'blueprint'
-                      ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold'
+                      ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)] font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-subtle)]'
                   }`}
                   id="sidebar-btn-blueprint"
@@ -1738,79 +1745,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="pt-2.5 space-y-1.5">
-            <button
-              onClick={() => {
-                setTradeToEdit(null);
-                navigateTab('new-trade');
-              }}
-              className={`w-full flex items-center justify-center gap-1.5 px-3 py-2 lg:py-1.5 min-h-[40px] lg:min-h-0 rounded-lg text-xs font-medium transition-colors text-center cursor-pointer whitespace-nowrap ${
-                activeTab === 'new-trade' || activeTab === 'new-hold'
-                  ? 'bg-blue-700 text-white'
-                  : 'bg-blue-600 hover:bg-blue-500 text-white'
-              }`}
-              id="sidebar-btn-new-trade"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Novo Trade</span>
-            </button>
-
-            <button
-              onClick={() => {
-                runValidationEngine();
-                setMobileSidebarOpen(false);
-              }}
-              className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 lg:py-1.5 min-h-[40px] lg:min-h-0 border rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                isSimulating
-                  ? 'border-blue-500/50 bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                  : 'border-[var(--border-color)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-              id="sidebar-btn-validation"
-            >
-              <Play className="w-3 h-3 text-blue-500 shrink-0" />
-              <span>Simular Cotações</span>
-            </button>
-          </div>
         </nav>
-
-        <div className="p-2.5 mt-auto border-t border-[var(--border-color)] bg-[var(--bg-surface-subtle)]/30 space-y-1">
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              onClick={() => {
-                setIsCsvImportOpen(true);
-                setMobileSidebarOpen(false);
-              }}
-              className="flex items-center justify-center gap-1 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-[var(--text-main)] py-1.5 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
-              id="sidebar-btn-import"
-            >
-              <Upload className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
-              <span>Importar</span>
-            </button>
-            <button
-              onClick={() => {
-                handleExportTradesCSV();
-                setMobileSidebarOpen(false);
-              }}
-              className="flex items-center justify-center gap-1 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-color)] text-[var(--text-main)] py-1.5 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
-              id="sidebar-btn-export"
-              title="Exportar operações para CSV"
-            >
-              <Download className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
-              <span>Exportar</span>
-            </button>
-          </div>
-          <button
-            onClick={() => {
-              downloadCsvTemplate();
-              setMobileSidebarOpen(false);
-            }}
-            className="w-full flex items-center justify-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-main)] py-1 text-[11px] transition-colors cursor-pointer whitespace-nowrap"
-            id="sidebar-btn-template"
-          >
-            <Download className="w-3 h-3 shrink-0" />
-            <span>Modelo CSV</span>
-          </button>
-        </div>
         </div>
       </aside>
 
@@ -1866,7 +1801,7 @@ export default function App() {
               onClick={runValidationEngine}
               title="Validar stop loss e alvos nos trades abertos"
               aria-label="Validar stop loss e alvos nos trades abertos"
-              className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-blue-500 transition-colors cursor-pointer"
+              className="h-8 w-8 flex items-center justify-center rounded-md border border-[var(--border-color)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-primary-fg)] transition-colors cursor-pointer"
             >
               <Target className="w-3.5 h-3.5" />
             </button>
@@ -1874,10 +1809,10 @@ export default function App() {
             <div
               className={`hidden sm:flex items-center gap-1.5 text-[10px] border px-2 py-0.5 rounded-md font-normal whitespace-nowrap shrink-0 ${
                 wsStatus === 'ws'
-                  ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25'
+                  ? 'text-[var(--accent-info)] bg-[var(--accent-info-soft)] border-[var(--accent-info)]/30'
                   : wsStatus === 'connecting'
                   ? 'text-[var(--text-muted)] bg-[var(--bg-surface-subtle)] border-[var(--border-color)]'
-                  : 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25'
+                  : 'text-[var(--accent-warn)] bg-[var(--accent-warn-soft)] border-[var(--accent-warn)]/30'
               }`}
               title={
                 wsStatus === 'ws'
@@ -1890,10 +1825,10 @@ export default function App() {
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   wsStatus === 'ws'
-                    ? 'bg-emerald-500 animate-pulse'
+                    ? 'bg-[var(--accent-info)] animate-pulse'
                     : wsStatus === 'connecting'
-                    ? 'bg-slate-400 animate-pulse'
-                    : 'bg-amber-500'
+                    ? 'bg-[var(--text-subtle)] animate-pulse'
+                    : 'bg-[var(--accent-warn)]'
                 }`}
               />
               <span>{wsStatus === 'ws' ? 'Ao Vivo • WS' : wsStatus === 'connecting' ? 'Conectando' : 'Ao Vivo • REST'}</span>
@@ -1945,55 +1880,103 @@ export default function App() {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleExportBackupJson}
-                    className="btn-primary text-xs"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Exportar JSON</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => backupFileInputRef.current?.click()}
-                    className="btn-secondary text-xs"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Importar JSON</span>
-                  </button>
-                  <input
-                    ref={backupFileInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    onChange={handleBackupFileSelected}
-                    className="hidden"
-                  />
-                </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-                {/* Backup & Cofre */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {/* Backup Completo */}
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 flex flex-col justify-between gap-2.5">
+                  <div className="space-y-1.5">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)]">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
+                        <span>Backup Completo</span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Trades, Hold, Instituições e Banca em JSON versionado.
+                      </p>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-[11px] text-[var(--text-muted)] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={backupIncludeCreds}
+                        onChange={(e) => setBackupIncludeCreds(e.target.checked)}
+                        className="rounded border-[var(--border-color)] accent-[#1D4ED8] dark:accent-[#7BB2FF]"
+                      />
+                      <span>Incluir cofre AES-GCM criptografado</span>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleExportBackupJson}
+                      className="btn-primary h-8 !px-2.5 text-[11px]"
+                      id="dados-btn-export-json"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Backup</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => backupFileInputRef.current?.click()}
+                      className="btn-secondary h-8 !px-2.5 text-[11px]"
+                      id="dados-btn-import-json"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>Restore</span>
+                    </button>
+                    <input
+                      ref={backupFileInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={handleBackupFileSelected}
+                      className="hidden"
+                    />
+                  </div>
+                </div>
+
+                {/* Planilhas CSV */}
                 <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 flex flex-col justify-between gap-2.5">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-main)]">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span>Backup Completo</span>
-                    </div>
+                    <span className="text-xs font-semibold text-[var(--text-main)] block">Planilhas CSV</span>
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      Trades, Hold, Instituições e Banca em JSON versionado.
+                      Importe, exporte ou baixe o modelo de operações de trade.
                     </p>
                   </div>
 
-                  <label className="inline-flex items-center gap-2 text-[11px] text-[var(--text-muted)] cursor-pointer select-none pt-1 border-t border-[var(--border-color)]/70">
-                    <input
-                      type="checkbox"
-                      checked={backupIncludeCreds}
-                      onChange={(e) => setBackupIncludeCreds(e.target.checked)}
-                      className="rounded border-[var(--border-color)] accent-blue-600"
-                    />
-                    <span>Incluir cofre AES-GCM criptografado</span>
-                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsCsvImportOpen(true)}
+                      className="btn-secondary !px-2.5 text-[11px]"
+                      id="dados-btn-import-csv"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>Importar CSV</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleExportTradesCSV}
+                      className="btn-secondary !px-2.5 text-[11px]"
+                      id="dados-btn-export-csv"
+                      title="Exportar operações para CSV"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Exportar CSV</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={downloadCsvTemplate}
+                      className="btn-secondary !px-2.5 text-[11px]"
+                      id="dados-btn-template-csv"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Modelo CSV</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Limpeza */}
@@ -2046,7 +2029,7 @@ export default function App() {
                           onConfirm: handleClearAllData,
                         });
                       }}
-                      className="h-8 px-2.5 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md border border-[var(--accent-destructive)]/30 bg-[var(--accent-destructive-soft)] hover:bg-[var(--accent-destructive)]/20 text-[var(--accent-destructive)] text-[11px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>Zerar Tudo</span>
@@ -2250,7 +2233,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
           <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--accent-info-soft)] text-[var(--accent-info)] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
@@ -2298,7 +2281,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleConfirmBackupRestore('replace')}
-                className="px-3 py-2 rounded-lg text-xs font-normal text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                className="px-3 py-2 rounded-lg text-xs font-normal text-[var(--accent-primary-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer shadow-xs whitespace-nowrap"
               >
                 Substituir Tudo
               </button>
@@ -2312,7 +2295,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
           <div className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--accent-destructive-soft)] text-[var(--accent-destructive)] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
@@ -2339,7 +2322,7 @@ export default function App() {
                   confirmModal.onConfirm();
                   setConfirmModal(prev => ({ ...prev, isOpen: false }));
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-normal text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer shadow-xs"
+                className="px-4 py-2 rounded-lg text-xs font-normal text-[#FFFFFF] dark:text-[#05070A] bg-[var(--accent-destructive)] hover:bg-[var(--accent-destructive-hover)] transition-colors cursor-pointer shadow-xs"
               >
                 {confirmModal.confirmText}
               </button>

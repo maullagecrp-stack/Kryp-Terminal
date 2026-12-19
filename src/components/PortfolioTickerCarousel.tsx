@@ -77,7 +77,7 @@ export default function PortfolioTickerCarousel({
       return (
         <div
           key={`${copyIndex}-${coin.moeda}`}
-          className="flex items-center gap-1.5 py-0.5 px-2.5 text-xs shrink-0 text-[var(--text-main)] hover:text-blue-400 transition-colors cursor-default border-r border-[var(--border-color)]/50"
+          className="flex items-center gap-1.5 py-0.5 px-2.5 text-xs shrink-0 text-[var(--text-main)] hover:text-[var(--accent-primary-fg)] transition-colors cursor-default border-r border-[var(--border-color)]/50"
           title={isUserHold ? `${coin.moeda} • Ativo no portfólio` : `${coin.moeda} • Mercado`}
         >
           <CryptoTokenIcon ticker={coin.moeda} size={14} />
@@ -90,7 +90,7 @@ export default function PortfolioTickerCarousel({
 
           <span
             className={`inline-flex items-center gap-0.5 text-[10px] tabular-nums font-normal ${
-              isGain ? 'text-emerald-500' : 'text-rose-500'
+              isGain ? 'text-[var(--color-long)]' : 'text-[var(--color-short)]'
             }`}
           >
             {isGain ? (
@@ -130,8 +130,8 @@ export default function PortfolioTickerCarousel({
             type="button"
             onClick={() => onRefreshLivePrices()}
             disabled={isRefreshing}
-            className={`p-1 text-[var(--text-muted)] hover:text-blue-400 hover:bg-[var(--bg-surface-subtle)] rounded transition-colors cursor-pointer ${
-              isRefreshing ? 'animate-spin text-blue-500' : ''
+            className={`p-1 text-[var(--text-muted)] hover:text-[var(--accent-primary-fg)] hover:bg-[var(--bg-surface-subtle)] rounded transition-colors cursor-pointer ${
+              isRefreshing ? 'animate-spin text-[var(--accent-primary-fg)]' : ''
             }`}
             title={
               lastUpdated

@@ -156,7 +156,7 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
       {/* Passo 1: Estrutura de Pastas */}
       <div id="folder-structure" className="bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg p-3 sm:p-3.5 transition-colors">
         <div className="flex items-center gap-2 mb-2 border-b border-[var(--border-color)] pb-2">
-          <FolderTree className="w-4 h-4 text-amber-500" />
+          <FolderTree className="w-4 h-4 text-[var(--accent-warn)]" />
           <h3 className="text-xs font-semibold text-[var(--text-main)]">
             Estrutura do Projeto
           </h3>
@@ -173,7 +173,7 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
         <div>
           <div className="flex items-center justify-between mb-2 border-b border-[var(--border-color)] pb-2">
             <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-emerald-500" />
+              <Database className="w-4 h-4 text-[var(--accent-info)]" />
               <h3 className="text-xs font-semibold text-[var(--text-main)]">
                 Schema SQL (PostgreSQL)
               </h3>
@@ -186,8 +186,8 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
             >
               {copiedSql ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-500">Copiado!</span>
+                  <Check className="w-3.5 h-3.5 text-[var(--accent-info)]" />
+                  <span className="text-[var(--accent-info)]">Copiado!</span>
                 </>
               ) : (
                 <>
@@ -198,13 +198,13 @@ CREATE POLICY "Users manage own broker accounts" ON public.broker_accounts
             </button>
           </div>
           <div className="bg-[var(--bg-surface-subtle)] rounded-md border border-[var(--border-color)] p-3 overflow-x-auto max-h-[340px] text-xs">
-            <pre className="font-mono text-emerald-600 dark:text-emerald-400 leading-relaxed">
+            <pre className="font-mono text-[var(--accent-info)] leading-relaxed">
               {sqlSchema}
             </pre>
           </div>
         </div>
-        <div className="mt-2.5 flex gap-2 items-center bg-emerald-500/5 px-2.5 py-2 rounded-md border border-emerald-500/20 text-[11px] text-[var(--text-muted)]">
-          <Info className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+        <div className="mt-2.5 flex gap-2 items-center bg-[var(--accent-info-soft)] px-2.5 py-2 rounded-md border border-[var(--accent-info)]/25 text-[11px] text-[var(--text-muted)]">
+          <Info className="w-3.5 h-3.5 text-[var(--accent-info)] shrink-0" />
           <span>Colunas <code className="text-[var(--text-main)]">alvo_1</code>–<code className="text-[var(--text-main)]">alvo_6</code> suportam saídas parciais.</span>
         </div>
       </div>

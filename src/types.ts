@@ -27,7 +27,7 @@ export interface Instituicao {
   api_secret?: string;
   passphrase?: string; // Senha / frase de acesso (OKX, KuCoin, Bitget)
   ambiente?: 'Mainnet' | 'Testnet';
-  status_conexao?: 'Conectado' | 'Erro' | 'Não configurado';
+  status_conexao?: 'Conectado' | 'Pendente' | 'Erro' | 'Não configurado';
   ultimo_sync?: string;
 }
 
@@ -45,14 +45,19 @@ export interface FetchedExchangeTrade {
   valor_total: number;
   taxa_usd: number;
   moeda_taxa?: string;
+  quantidade_taxa?: number;
   exchange: string;
   status: 'Aberto' | 'Executado' | 'Parcial';
   account_type?: 'Spot' | 'Futuros' | 'Bots' | 'Funding' | 'Earn';
   leverage?: number;
   pnl_estimado?: number;
+  realized_pnl?: number;
   preco_liquidacao?: number;
   margem?: number;
   estrategia_origem?: string;
+  order_id?: string;
+  role?: string;
+  is_close?: boolean;
 }
 
 export interface FetchedExchangeBalance {
@@ -62,6 +67,7 @@ export interface FetchedExchangeBalance {
   locked: number;
   total: number;
   current_price: number;
+  entry_price?: number;
   usd_value: number;
   exchange: string;
   account_type: 'Spot' | 'Futuros' | 'Bots' | 'Funding' | 'Earn';
@@ -70,6 +76,9 @@ export interface FetchedExchangeBalance {
   liquidation_price?: number;
   side?: 'Long' | 'Short';
   margin?: number;
+  margin_coin?: string;
+  is_position?: boolean;
+  price_missing?: boolean;
 }
 
 export type BrokerName = 
